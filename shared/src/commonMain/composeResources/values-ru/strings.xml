@@ -103,7 +103,7 @@
     <string name="dm_target_batch_size_hint">Максимальное число возможных целевых техник в одном запросе к модели принятия решений для одной исходной техники. Большие пакеты содержат больше целевых техник в одном запросе, но потребляют больше вычислительных ресурсов и требуют большее контекстное окно; меньшие пакеты требуют больше запросов, но более эффективны и совместимы с контекстными окнами большинства моделей. По умолчанию: 5.</string>
     <string name="system_configuration_title">Конфигурация системы</string>
     <string name="system_configuration_hint">Назначьте программное обеспечение хостам</string>
-    <string name="system_configuration_continue">Перейти к выбору техник</string>
+    <string name="system_configuration_continue">Просмотреть найденные уязвимости</string>
     <string name="system_configuration_import_required">Для настройки системы импортируйте данные ATLAS и XML ФСТЭК.</string>
     <string name="software_search_label">Поиск программного обеспечения</string>
     <string name="software_vendor_filter">Производитель</string>
@@ -128,4 +128,17 @@
     <string name="software_unspecified">Не указано</string>
     <string name="software_filter_search">Поиск по полю «%1$s»</string>
     <string name="software_filter_no_options">Нет подходящих вариантов</string>
+    <string name="found_vulnerabilities_title">Найденные уязвимости</string>
+    <string name="found_vulnerabilities_hint">Просмотрите уязвимости назначенного ПО</string>
+    <string name="found_vulnerabilities_none">В импортированных данных нет подходящих уязвимостей.</string>
+    <string name="found_vulnerabilities_no_description">Описание отсутствует.</string>
+    <string name="found_vulnerabilities_no_hosts">Хосты не настроены.</string>
+    <string name="found_vulnerabilities_continue">Перейти к выбору техник</string>
+    <string name="vulnerability_state_potential">Потенциальная уязвимость</string>
+    <string name="vulnerability_state_vendor">Подтверждена производителем</string>
+    <string name="vulnerability_state_research">Подтверждена в ходе исследований</string>
+    <string name="vulnerability_class_code">Уязвимость кода</string>
+    <string name="vulnerability_class_architecture">Уязвимость архитектуры</string>
+    <string name="vulnerability_class_multifactor">Многофакторная уязвимость</string>
+    <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
 </resources>

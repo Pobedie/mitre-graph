@@ -78,6 +78,9 @@ import attackgraph.shared.generated.resources.software_version_label
 import attackgraph.shared.generated.resources.system_configuration_continue
 import attackgraph.shared.generated.resources.system_configuration_title
 import com.pobedie.attackgraph.core.entity.VulnerableSoftware
+import com.pobedie.attackgraph.core.entity.operatingSystems
+import com.pobedie.attackgraph.core.entity.productKey
+import com.pobedie.attackgraph.core.entity.variantKey
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
 import com.pobedie.attackgraph.ui.components.HostCard
@@ -203,8 +206,8 @@ fun SystemConfiguration(viewModel: ViewModel, state: ViewState) {
                 }
             }
             Button(
-                onClick = viewModel::switchToTechniqueSelectionStage,
-                enabled = state.isTechniqueSelectionStageAvailable && host != null,
+                onClick = viewModel::switchToFoundVulnerabilitiesStage,
+                enabled = state.isFoundVulnerabilitiesStageAvailable && host != null,
                 modifier = Modifier.align(Alignment.End)
             ) {
                 Text(stringResource(Res.string.system_configuration_continue))
@@ -428,13 +431,6 @@ internal fun softwareVariants(
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.platform }
     )
 
-private fun VulnerableSoftware.productKey() = name.trim().lowercase() to vendor.trim().lowercase()
-
-private fun VulnerableSoftware.variantKey() = Triple(os, platform, version)
-
-private fun VulnerableSoftware.operatingSystems() =
-    os.split(',').map(String::trim).filter(String::isNotEmpty).ifEmpty { listOf("") }
-
 private val versionNumber = Regex("[0-9]+")
 private val versionOrder = Comparator<String> { left, right ->
     val leftNumbers = versionNumber.findAll(left).map { it.value.toBigInteger() }.toList()
@@ -501,7 +497,7 @@ private fun SoftwareInHost(software: VulnerableSoftware, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun softwareName(software: VulnerableSoftware): String {
+internal fun softwareName(software: VulnerableSoftware): String {
     val name = softwareProductName(software)
     return listOf(name, software.version).filter { it.isNotBlank() }.joinToString(" ")
 }

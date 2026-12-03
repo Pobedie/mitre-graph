@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pobedie.attackgraph.ui.theme.MainBackground
 import com.pobedie.attackgraph.ui.theme.StageBarBackground
 import com.pobedie.attackgraph.ui.stages.AttackGraph
+import com.pobedie.attackgraph.ui.stages.FoundVulnerabilities
 import com.pobedie.attackgraph.ui.stages.ImportStage
 import com.pobedie.attackgraph.ui.stages.SystemConfiguration
 import com.pobedie.attackgraph.ui.stages.TechniqueSelection
@@ -35,6 +36,8 @@ import attackgraph.shared.generated.resources.build_attack_vectors_button
 import attackgraph.shared.generated.resources.build_attack_vectors_hint
 import attackgraph.shared.generated.resources.firewall_mapping_hint
 import attackgraph.shared.generated.resources.firewall_mapping_title
+import attackgraph.shared.generated.resources.found_vulnerabilities_hint
+import attackgraph.shared.generated.resources.found_vulnerabilities_title
 import attackgraph.shared.generated.resources.import_hint
 import attackgraph.shared.generated.resources.import_tab
 import attackgraph.shared.generated.resources.possible_attack_vectors_button
@@ -101,6 +104,16 @@ fun MainScreen(
             StageArrow()
             item {
                 StageButton(
+                    onClick = viewModel::switchToFoundVulnerabilitiesStage,
+                    buttonText = stringResource(Res.string.found_vulnerabilities_title),
+                    hintText = stringResource(Res.string.found_vulnerabilities_hint),
+                    isHighlighted = state.stage == Stage.FoundVulnerabilities,
+                    isEnabled = state.isFoundVulnerabilitiesStageAvailable
+                )
+            }
+            StageArrow()
+            item {
+                StageButton(
                     onClick = {
                         viewModel.switchToTechniqueSelectionStage()
                     },
@@ -157,6 +170,7 @@ fun MainScreen(
             when (state.stage) {
                 Stage.Import -> ImportStage(viewModel, state)
                 Stage.SystemConfiguration -> SystemConfiguration(viewModel, state)
+                Stage.FoundVulnerabilities -> FoundVulnerabilities(viewModel, state)
                 Stage.TechniqueSelection -> TechniqueSelection(viewModel, state)
                 Stage.FirewallMapping -> FirewallMapping(viewModel, state)
                 Stage.AttackVectorsBuilding,

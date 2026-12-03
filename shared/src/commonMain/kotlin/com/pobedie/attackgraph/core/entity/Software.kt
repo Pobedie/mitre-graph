@@ -22,6 +22,28 @@ data class VulnerableSoftware(
     val type: List<String> // with "ПО для разработки ИИ" removed
 )
 
+internal fun VulnerableSoftware.productKey() = name.trim().lowercase() to vendor.trim().lowercase()
+
+internal fun VulnerableSoftware.variantKey() = Triple(os, platform, version)
+
+internal fun VulnerableSoftware.operatingSystems() =
+    os.split(',').map(String::trim).filter(String::isNotEmpty).ifEmpty { listOf("") }
+
+internal fun indexSoftwareVulnerabilities(vulnerabilities: List<FstekAiVulnerability>) =
+    buildMap {
+        for (vulnerability in vulnerabilities) {
+            for (software in vulnerability.software) {
+                for (os in software.operatingSystems()) {
+                    val variant = software.copy(os = os)
+                    val records = getOrPut(variant.productKey() to variant.variantKey()) {
+                        linkedMapOf<String, FstekAiVulnerability>()
+                    }
+                    records.putIfAbsent(vulnerability.identifier, vulnerability)
+                }
+            }
+        }
+    }.mapValues { (_, records) -> records.values.toList() }
+
 enum class VulnerabilityState {
     Potential,
     ProvenBySoftwareCreator,

@@ -103,7 +103,7 @@
     <string name="dm_target_batch_size_hint">Maximum number of candidate target techniques included in each decision-model request for one source technique. Larger batches include more targets per request but require more compute and larger context window; smaller batches send more requests but are easier to compute and more compatible with model's context windows.</string>
     <string name="system_configuration_title">System configuration</string>
     <string name="system_configuration_hint">Assign software to hosts</string>
-    <string name="system_configuration_continue">Continue to Technique Selection</string>
+    <string name="system_configuration_continue">View found vulnerabilities</string>
     <string name="system_configuration_import_required">System configuration requires ATLAS data and FSTEC XML.</string>
     <string name="software_search_label">Search software</string>
     <string name="software_vendor_filter">Vendor</string>
@@ -128,4 +128,17 @@
     <string name="software_unspecified">Unspecified</string>
     <string name="software_filter_search">Search %1$s</string>
     <string name="software_filter_no_options">No matching options</string>
+    <string name="found_vulnerabilities_title">Found vulnerabilities</string>
+    <string name="found_vulnerabilities_hint">Review vulnerabilities for assigned software</string>
+    <string name="found_vulnerabilities_none">No matching vulnerabilities in the imported data.</string>
+    <string name="found_vulnerabilities_no_description">No description provided.</string>
+    <string name="found_vulnerabilities_no_hosts">No hosts configured.</string>
+    <string name="found_vulnerabilities_continue">Continue to Technique Selection</string>
+    <string name="vulnerability_state_potential">Potential vulnerability</string>
+    <string name="vulnerability_state_vendor">Confirmed by the vendor</string>
+    <string name="vulnerability_state_research">Confirmed by research</string>
+    <string name="vulnerability_class_code">Code vulnerability</string>
+    <string name="vulnerability_class_architecture">Architecture vulnerability</string>
+    <string name="vulnerability_class_multifactor">Multifactor vulnerability</string>
+    <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
 </resources>

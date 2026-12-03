@@ -3,6 +3,7 @@ package com.pobedie.attackgraph.ui
 import com.pobedie.attackgraph.core.entity.AttackVector
 import com.pobedie.attackgraph.core.entity.Edge
 import com.pobedie.attackgraph.core.entity.FirewallRule
+import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.Node
@@ -30,6 +31,7 @@ data class ViewState(
     val importedFstekPath: String? = null,
     val isFstekImportInProgress: Boolean = false,
     val fstekImportError: String? = null,
+    val importedVulnerabilities: List<FstekAiVulnerability> = emptyList(),
 
     // System configuration stage
     val softwareCatalog: List<VulnerableSoftware> = emptyList(),
@@ -77,6 +79,7 @@ data class ViewState(
     val isDmAdded: Boolean = false
 ) {
     val isSystemConfigurationStageAvailable: Boolean get() = isAtlasImported && importedFstekPath != null
+    val isFoundVulnerabilitiesStageAvailable: Boolean get() = isSystemConfigurationStageAvailable
     val isTechniqueSelectionStageAvailable: Boolean get() = isSystemConfigurationStageAvailable
 
     val selectedTechniquesIds = hosts.flatMap { it.techniquesIds }
@@ -111,6 +114,7 @@ enum class RootNodeGoal {
 enum class Stage {
     Import,
     SystemConfiguration,
+    FoundVulnerabilities,
     TechniqueSelection, // User selects techniques from tactics. Similar to MITRE ATLAS site
     FirewallMapping, // User maps allowed routes between hosts
     AttackVectorsBuilding, // User draws edges between nodes and sets risk and penalty values

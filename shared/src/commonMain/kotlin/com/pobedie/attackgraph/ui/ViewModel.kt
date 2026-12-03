@@ -399,6 +399,12 @@ class ViewModel(
         _state.update { it.copy(stage = Stage.SystemConfiguration) }
     }
 
+    fun switchToFoundVulnerabilitiesStage() {
+        if (!state.value.isFoundVulnerabilitiesStageAvailable) return
+        clearConsole()
+        _state.update { it.copy(stage = Stage.FoundVulnerabilities) }
+    }
+
     fun switchToTechniqueSelectionStage() {
         if (!state.value.isTechniqueSelectionStageAvailable) return
         clearConsole()
@@ -631,14 +637,14 @@ class ViewModel(
                 require(path.endsWith(".xml", ignoreCase = true)) {
                     getString(Res.string.fstek_xml_expected)
                 }
-                val catalog = withContext(Dispatchers.IO) {
-                    parseAiVulnerabilitiesFromXml(path)
-                        .flatMap { it.software }
-                        .distinct()
+                val (vulnerabilities, catalog) = withContext(Dispatchers.IO) {
+                    val parsed = parseAiVulnerabilitiesFromXml(path)
+                    parsed to parsed.flatMap { it.software }.distinct()
                 }
                 _state.update {
                     it.copy(
                         importedFstekPath = path,
+                        importedVulnerabilities = vulnerabilities,
                         softwareCatalog = catalog
                     ).openSystemConfigurationIfReady()
                 }

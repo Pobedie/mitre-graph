@@ -1,0 +1,233 @@
+package com.pobedie.attackgraph.ui.stages
+
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import attackgraph.shared.generated.resources.Res
+import attackgraph.shared.generated.resources.found_vulnerabilities_continue
+import attackgraph.shared.generated.resources.found_vulnerabilities_no_description
+import attackgraph.shared.generated.resources.found_vulnerabilities_no_hosts
+import attackgraph.shared.generated.resources.found_vulnerabilities_none
+import attackgraph.shared.generated.resources.found_vulnerabilities_title
+import attackgraph.shared.generated.resources.software_none_assigned
+import attackgraph.shared.generated.resources.vulnerability_class_architecture
+import attackgraph.shared.generated.resources.vulnerability_class_code
+import attackgraph.shared.generated.resources.vulnerability_class_multifactor
+import attackgraph.shared.generated.resources.vulnerability_cvss_details
+import attackgraph.shared.generated.resources.vulnerability_state_potential
+import attackgraph.shared.generated.resources.vulnerability_state_research
+import attackgraph.shared.generated.resources.vulnerability_state_vendor
+import com.pobedie.attackgraph.core.entity.Cvss
+import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
+import com.pobedie.attackgraph.core.entity.VulnerabilityClass
+import com.pobedie.attackgraph.core.entity.VulnerabilityState
+import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
+import com.pobedie.attackgraph.core.entity.productKey
+import com.pobedie.attackgraph.core.entity.variantKey
+import com.pobedie.attackgraph.ui.ViewModel
+import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.theme.HostItemSelectionBackground
+import com.pobedie.attackgraph.ui.theme.PrimaryTextColor
+import com.pobedie.attackgraph.ui.theme.SecondaryTextColor
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
+    val vulnerabilityIndex = remember(state.importedVulnerabilities) {
+        indexSoftwareVulnerabilities(state.importedVulnerabilities)
+    }
+    val hostScroll = rememberLazyListState()
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(Res.string.found_vulnerabilities_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = PrimaryTextColor,
+            modifier = Modifier.semantics { heading() }
+        )
+
+        LazyRow(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            state = hostScroll,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (state.hosts.isEmpty()) {
+                item { Text(stringResource(Res.string.found_vulnerabilities_no_hosts), color = SecondaryTextColor) }
+            }
+            items(state.hosts, key = { it.id }) { host ->
+                Column(
+                    modifier = Modifier.width(340.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HostItemSelectionBackground)
+                ) {
+                    Text(
+                        text = host.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = PrimaryTextColor,
+                        modifier = Modifier.padding(16.dp).semantics { heading() }
+                    )
+                    HorizontalDivider()
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        if (host.software.isEmpty()) {
+                            item { Text(stringResource(Res.string.software_none_assigned), color = SecondaryTextColor) }
+                        }
+                        host.software.forEachIndexed { index, software ->
+                            if (index > 0) item { HorizontalDivider() }
+                            item {
+                                Column(Modifier.padding(vertical = 12.dp)) {
+                                    Text(
+                                        text = softwareName(software),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = PrimaryTextColor,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    val details = listOf(software.vendor, software.os, software.platform)
+                                        .filter(String::isNotBlank)
+                                    if (details.isNotEmpty()) {
+                                        Text(
+                                            text = details.joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = SecondaryTextColor
+                                        )
+                                    }
+                                }
+                            }
+                            val vulnerabilities = vulnerabilityIndex[software.productKey() to software.variantKey()].orEmpty()
+                            if (vulnerabilities.isEmpty()) {
+                                item {
+                                    Text(
+                                        text = stringResource(Res.string.found_vulnerabilities_none),
+                                        color = SecondaryTextColor,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(start = 12.dp, bottom = 12.dp)
+                                    )
+                                }
+                            }
+                            items(vulnerabilities.size) { vulnerabilityIndex ->
+                                val modifier = Modifier.fillMaxWidth().padding(start = 12.dp)
+                                Column(modifier) {
+                                    if (vulnerabilityIndex > 0) HorizontalDivider()
+                                    VulnerabilityDetails(vulnerabilities[vulnerabilityIndex])
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (hostScroll.canScrollForward || hostScroll.canScrollBackward) {
+            HorizontalScrollbar(
+                adapter = rememberScrollbarAdapter(hostScroll),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Button(
+            onClick = viewModel::switchToTechniqueSelectionStage,
+            enabled = state.isTechniqueSelectionStageAvailable && state.hosts.isNotEmpty(),
+            modifier = Modifier.align(Alignment.End)
+        ) {
+            Text(stringResource(Res.string.found_vulnerabilities_continue))
+        }
+    }
+}
+
+@Composable
+private fun VulnerabilityDetails(vulnerability: FstekAiVulnerability) {
+    SelectionContainer {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            val title = listOf(vulnerability.identifier, vulnerability.name)
+                .filter(String::isNotBlank).distinct().joinToString(" · ")
+            Text(title, style = MaterialTheme.typography.titleSmall, color = PrimaryTextColor)
+            val status = when (vulnerability.state) {
+                VulnerabilityState.Potential -> Res.string.vulnerability_state_potential
+                VulnerabilityState.ProvenBySoftwareCreator -> Res.string.vulnerability_state_vendor
+                VulnerabilityState.ProvenByResearch -> Res.string.vulnerability_state_research
+                null -> null
+            }
+            val classification = when (vulnerability.klass) {
+                VulnerabilityClass.Code -> Res.string.vulnerability_class_code
+                VulnerabilityClass.Architecture -> Res.string.vulnerability_class_architecture
+                VulnerabilityClass.Multifactor -> Res.string.vulnerability_class_multifactor
+                null -> null
+            }
+            val metadata = listOfNotNull(status, classification).map { stringResource(it) }
+            if (metadata.isNotEmpty()) {
+                Text(metadata.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = SecondaryTextColor)
+            }
+            vulnerability.cvss?.let {
+                Text(
+                    text = stringResource(Res.string.vulnerability_cvss_details, it.main.toString(), it.vector()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SecondaryTextColor
+                )
+            }
+            Text(
+                text = vulnerability.description.ifBlank { stringResource(Res.string.found_vulnerabilities_no_description) },
+                style = MaterialTheme.typography.bodyMedium,
+                color = PrimaryTextColor
+            )
+        }
+    }
+}
+
+private fun Cvss.vector(): String {
+    val av = when (attackVector) {
+        Cvss.AttackVectors.Network -> "N"
+        Cvss.AttackVectors.AdjacentNetwork -> "A"
+        Cvss.AttackVectors.Local -> "L"
+        Cvss.AttackVectors.Physical -> "P"
+    }
+    val ac = when (attackComplexity) {
+        Cvss.AttackComplexity.Low -> "L"
+        Cvss.AttackComplexity.Average -> "M"
+        Cvss.AttackComplexity.High -> "H"
+    }
+    val au = when (authentication) {
+        Cvss.Authentication.None -> "N"
+        Cvss.Authentication.Single -> "S"
+        Cvss.Authentication.Multiple -> "M"
+    }
+    return "AV:$av/AC:$ac/Au:$au/C:${confidentiality.code}/I:${integrity.code}/A:${availability.code}"
+}
+
+private val Cvss.CIA.code: String
+    get() = when (this) {
+        Cvss.CIA.None -> "N"
+        Cvss.CIA.Partial -> "P"
+        Cvss.CIA.Complete -> "C"
+    }
