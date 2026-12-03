@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -34,13 +33,9 @@ import androidx.compose.foundation.onClick
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,15 +73,12 @@ import kotlin.math.roundToInt
 import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.achieve_label
 import attackgraph.shared.generated.resources.automatic_label
-import attackgraph.shared.generated.resources.add_host_content_desc
 import attackgraph.shared.generated.resources.cancel_selection_button
 import attackgraph.shared.generated.resources.clear_selections_button
-import attackgraph.shared.generated.resources.delete_host_content_desc
 import attackgraph.shared.generated.resources.delete_technique_from_host_content_desc
 import attackgraph.shared.generated.resources.description_format
 import attackgraph.shared.generated.resources.description_maturity_format
 import attackgraph.shared.generated.resources.highest_severity_label
-import attackgraph.shared.generated.resources.hosts_title
 import attackgraph.shared.generated.resources.ic_info
 import attackgraph.shared.generated.resources.ic_shield
 import attackgraph.shared.generated.resources.manual_label
@@ -96,8 +88,6 @@ import attackgraph.shared.generated.resources.maturity_format
 import attackgraph.shared.generated.resources.maturity_realized
 import attackgraph.shared.generated.resources.maturity_unknown
 import attackgraph.shared.generated.resources.mitigation_full_description_format
-import attackgraph.shared.generated.resources.next_host_content_desc
-import attackgraph.shared.generated.resources.previous_host_content_desc
 import attackgraph.shared.generated.resources.select_techniques_title
 import attackgraph.shared.generated.resources.set_as_irrelevant
 import attackgraph.shared.generated.resources.set_as_relevant
@@ -117,6 +107,8 @@ import com.pobedie.attackgraph.ui.TargetGoal
 import com.pobedie.attackgraph.ui.RootNodeGoal
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.components.HostCard
+import com.pobedie.attackgraph.ui.components.HostPanel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -316,102 +308,24 @@ fun TechniqueSelection(
             }
         }
 
-        // Host zone
-        Column(
-            modifier = Modifier
-                .widthIn(min = 150.dp, max = 400.dp)
-                .background(HostZoneBackground)
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(Res.string.hosts_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = PrimaryTextColor
+        HostPanel(viewModel, state) { host ->
+            val hostTechniques = host.techniquesIds.mapNotNull { techId ->
+                state.techniques.find { it.id == techId }
+            }
+            HostItem(
+                name = host.name,
+                techniques = hostTechniques,
+                mitigations = state.mitigations,
+                onNameChange = { viewModel.updateHostName(host.id, it) },
+                onSeverityScoreSet = { techId, score ->
+                    viewModel.updateTechniqueSeverityScore(host.id, techId, score)
+                },
+                onTechniqueDelete = { techId ->
+                    viewModel.removeTechniqueFromHost(host.id, techId)
+                },
+                onToggleMitigationRelevance = viewModel::toggleMitigationRelevance,
+                modifier = Modifier.weight(1f)
             )
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                IconButton(
-                    onClick = { viewModel.previousHost() },
-                    enabled = state.currentHostIndex > 0
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = stringResource(Res.string.previous_host_content_desc),
-                        tint = if (state.currentHostIndex > 0) PrimaryTextColor else DisabledContentColor
-                    )
-                }
-
-                Text(
-                    text = "${state.currentHostIndex + 1} / ${state.hosts.size}",
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = PrimaryTextColor
-                )
-
-                if (state.currentHostIndex == state.hosts.size - 1) {
-                    IconButton(onClick = { viewModel.addHost() }) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(Res.string.add_host_content_desc),
-                            tint = PrimaryTextColor
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { viewModel.nextHost() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(Res.string.next_host_content_desc),
-                            tint = PrimaryTextColor
-                        )
-                    }
-                }
-
-                if (state.hosts.size > 1) {
-                    IconButton(onClick = {
-                        state.hosts.getOrNull(state.currentHostIndex)?.let {
-                            viewModel.deleteHost(it.id)
-                        }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(Res.string.delete_host_content_desc),
-                            tint = DeleteIconColor
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            val currentHost = state.hosts.getOrNull(state.currentHostIndex)
-            if (currentHost != null) {
-                val hostTechniques = currentHost.techniquesIds.mapNotNull { techId ->
-                    state.techniques.find { it.id == techId }
-                }
-                HostItem(
-                    name = currentHost.name,
-                    techniques = hostTechniques,
-                    mitigations = state.mitigations,
-                    onNameChange = { viewModel.updateHostName(currentHost.id, it) },
-                    onSeverityScoreSet = { techId, score ->
-                        viewModel.updateTechniqueSeverityScore(currentHost.id, techId, score)
-                    },
-                    onTechniqueDelete = { techId ->
-                        viewModel.removeTechniqueFromHost(currentHost.id, techId)
-                    },
-                    onToggleMitigationRelevance = {
-                        viewModel.toggleMitigationRelevance(it)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
 }
@@ -657,37 +571,15 @@ private fun HostItem(
     modifier: Modifier = Modifier,
 ) {
 
-    Column(
-        modifier = modifier
-            .padding(vertical = 8.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(HostItemSelectionBackground)
-    ) {
-        BasicTextField(
-            value = name,
-            onValueChange = onNameChange,
-            textStyle = MaterialTheme.typography.titleMedium.copy(
-                color = PrimaryTextColor,
-                fontWeight = FontWeight.Bold
-            ),
-            modifier = Modifier.padding(12.dp)
-        )
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(techniques) { _technique ->
-                TechniqueInHost(
-                    technique = _technique,
-                    mitigations = mitigations.filter { it.targetTechnique == _technique.id },
-                    onSeverityScoreSet = { onSeverityScoreSet(_technique.id, it) },
-                    onDelete = { onTechniqueDelete(_technique.id) },
-                    onToggleMitigationRelevance = onToggleMitigationRelevance
-                )
-            }
+    HostCard(name = name, onNameChange = onNameChange, modifier = modifier) {
+        items(techniques) { _technique ->
+            TechniqueInHost(
+                technique = _technique,
+                mitigations = mitigations.filter { it.targetTechnique == _technique.id },
+                onSeverityScoreSet = { onSeverityScoreSet(_technique.id, it) },
+                onDelete = { onTechniqueDelete(_technique.id) },
+                onToggleMitigationRelevance = onToggleMitigationRelevance
+            )
         }
     }
 }

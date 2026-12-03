@@ -11,6 +11,8 @@ import attackgraph.shared.generated.resources.probable_paths_label
 import attackgraph.shared.generated.resources.target_not_selected_error
 import attackgraph.shared.generated.resources.unexpected_error
 import attackgraph.shared.generated.resources.host_name_format
+import attackgraph.shared.generated.resources.fstek_xml_expected
+import attackgraph.shared.generated.resources.fstek_xml_import_error
 import com.pobedie.attackgraph.core.calculateProbabilitiesSimple
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.AttackVectorService
@@ -20,6 +22,8 @@ import com.pobedie.attackgraph.core.entity.EdgeState
 import com.pobedie.attackgraph.core.entity.FirewallRule
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.core.entity.UserSettings
+import com.pobedie.attackgraph.core.entity.VulnerableSoftware
+import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.core.isEdgeAllowed
 import com.pobedie.attackgraph.network.DmRequestException
 import com.pobedie.attackgraph.network.DmService
@@ -37,6 +41,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -125,13 +130,19 @@ class ViewModel(
             mainRepository.importState.collectLatest { isImportSuccessful ->
                 if (isImportSuccessful) {
                     _state.update {
-                        it.copy(isTechniqueSelectionStageAvailable = true)
+                        it.copy(isAtlasImported = true).openSystemConfigurationIfReady()
                     }
-                    switchToTechniqueSelectionStage()
                 }
             }
         }
     }
+
+    private fun ViewState.openSystemConfigurationIfReady(): ViewState =
+        if (stage == Stage.Import && isSystemConfigurationStageAvailable) {
+            copy(stage = Stage.SystemConfiguration)
+        } else {
+            this
+        }
 
     private fun ViewState.withResolvedGraphState(resolvedTargets: List<Pair<String, String>>): ViewState {
         val filteredEdges = confidenceFilteredEdges
@@ -382,7 +393,14 @@ class ViewModel(
         _state.update { it.copy(stage = Stage.Import) }
     }
 
+    fun switchToSystemConfigurationStage() {
+        if (!state.value.isSystemConfigurationStageAvailable) return
+        clearConsole()
+        _state.update { it.copy(stage = Stage.SystemConfiguration) }
+    }
+
     fun switchToTechniqueSelectionStage() {
+        if (!state.value.isTechniqueSelectionStageAvailable) return
         clearConsole()
         scope.launch {
             val (techniques, tactics) = mainRepository.getTacticsWithTechniques()
@@ -601,6 +619,40 @@ class ViewModel(
         }
     }
 
+    fun importFstekXml(path: String) {
+        val previous = _state.getAndUpdate {
+            if (it.isFstekImportInProgress) it
+            else it.copy(isFstekImportInProgress = true, fstekImportError = null)
+        }
+        if (previous.isFstekImportInProgress) return
+
+        scope.launch {
+            try {
+                require(path.endsWith(".xml", ignoreCase = true)) {
+                    getString(Res.string.fstek_xml_expected)
+                }
+                val catalog = withContext(Dispatchers.IO) {
+                    parseAiVulnerabilitiesFromXml(path)
+                        .flatMap { it.software }
+                        .distinct()
+                }
+                _state.update {
+                    it.copy(
+                        importedFstekPath = path,
+                        softwareCatalog = catalog
+                    ).openSystemConfigurationIfReady()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val error = getString(Res.string.fstek_xml_import_error, e.localizedMessage.orEmpty())
+                _state.update { it.copy(fstekImportError = error) }
+            } finally {
+                _state.update { it.copy(isFstekImportInProgress = false) }
+            }
+        }
+    }
+
     fun importAtlasData(){
         _state.update { it.copy(fileError = null) }
         scope.launch {
@@ -752,6 +804,24 @@ class ViewModel(
                 if (it.id == hostId) it.copy(name = newName) else it
             }
             state.copy(hosts = newHosts)
+        }
+    }
+
+    fun assignSoftwareToHost(hostId: String, software: VulnerableSoftware) {
+        _state.update { state ->
+            state.copy(hosts = state.hosts.map { host ->
+                if (host.id == hostId && software !in host.software) {
+                    host.copy(software = host.software + software)
+                } else host
+            })
+        }
+    }
+
+    fun removeSoftwareFromHost(hostId: String, software: VulnerableSoftware) {
+        _state.update { state ->
+            state.copy(hosts = state.hosts.map { host ->
+                if (host.id == hostId) host.copy(software = host.software - software) else host
+            })
         }
     }
 

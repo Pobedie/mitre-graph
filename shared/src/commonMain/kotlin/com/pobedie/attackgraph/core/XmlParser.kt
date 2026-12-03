@@ -1,8 +1,12 @@
 package com.pobedie.attackgraph.core
 
-import androidx.compose.runtime.Immutable
 import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.file_not_found_error
+import com.pobedie.attackgraph.core.entity.Cvss
+import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
+import com.pobedie.attackgraph.core.entity.VulnerabilityClass
+import com.pobedie.attackgraph.core.entity.VulnerabilityState
+import com.pobedie.attackgraph.core.entity.VulnerableSoftware
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import javax.xml.stream.XMLInputFactory
@@ -180,53 +184,5 @@ private fun XMLStreamReader.skipElement() {
         }
     }
 }
-
-@Immutable
-data class FstekAiVulnerability(
-    val identifier: String,
-    val name: String,
-    val description: String,
-    val software: List<VulnerableSoftware>,
-    val state: VulnerabilityState?,
-    val klass: VulnerabilityClass?,
-    val cvss: Cvss?,
-)
-
-data class VulnerableSoftware(
-    val name: String,
-    val vendor: String,
-    val version: String,
-    val platform: String,
-    val os: String,
-    val type: List<String> // with "ПО для разработки ИИ" removed
-)
-
-enum class VulnerabilityState{
-    Potential,
-    ProvenBySoftwareCreator,
-    ProvenByResearch,
-}
-
-enum class VulnerabilityClass{
-    Code,
-    Architecture,
-    Multifactor
-}
-
-data class Cvss(
-    val main: Float,
-    val attackVector: AttackVectors,
-    val attackComplexity: AttackComplexity,
-    val authentication: Authentication,
-    val confidentiality: CIA,
-    val integrity: CIA,
-    val availability: CIA,
-) {
-    enum class AttackVectors { Network, Local, Physical, AdjacentNetwork }
-    enum class AttackComplexity { Low, Average, High }
-    enum class Authentication { None, Single, Multiple }
-    enum class CIA { None, Partial, Complete }
-}
-
 
 private const val AI_SOFTWARE_TYPE = "ПО для разработки ИИ"

@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,19 +62,17 @@ import attackgraph.shared.generated.resources.select_yaml_file_content_desc
 import attackgraph.shared.generated.resources.select_yaml_file_dialog_title
 import attackgraph.shared.generated.resources.select_yaml_file_placeholder
 import attackgraph.shared.generated.resources.select_fstek_xml_file
+import attackgraph.shared.generated.resources.fstek_xml_loaded
+import attackgraph.shared.generated.resources.fstek_xml_loading
+import attackgraph.shared.generated.resources.system_configuration_import_required
 import attackgraph.shared.generated.resources.use_included_data_checkbox
-import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.ui.Language
 import com.pobedie.attackgraph.ui.DmConnectionStatus
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
 import com.pobedie.attackgraph.ui.components.DmConfidenceSlider
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -158,38 +155,44 @@ fun ImportStage(
                 )
             }
 
+            if (!state.isSystemConfigurationStageAvailable) {
+                Text(
+                    text = stringResource(Res.string.system_configuration_import_required),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
+                )
+            }
+
             val xmlPickerTitle = stringResource(Res.string.select_fstek_xml_file)
-            val scope = rememberCoroutineScope()
-            var isParsingXml by remember { mutableStateOf(false) }
             Button(
                 modifier = Modifier.padding(horizontal = 22.dp),
-                enabled = !isParsingXml,
+                enabled = !state.isFstekImportInProgress,
                 onClick = {
-                    val path = openFilePicker(title = xmlPickerTitle, extension = ".xml")
-                    if (path != null) {
-                        isParsingXml = true
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    require(path.endsWith(".xml", ignoreCase = true)) {
-                                        "Select an XML file."
-                                    }
-                                    val vulnerabilities = parseAiVulnerabilitiesFromXml(path)
-                                    println("FSTEC XML: ${vulnerabilities.size} AI vulnerabilities")
-                                    vulnerabilities.forEach { println(it) }
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                System.err.println("Could not import FSTEC XML: ${e.message}")
-                            } finally {
-                                isParsingXml = false
-                            }
-                        }
-                    }
+                    openFilePicker(title = xmlPickerTitle, extension = ".xml")
+                        ?.let(viewModel::importFstekXml)
                 }
             ) {
                 Text(xmlPickerTitle)
+            }
+            if (state.isFstekImportInProgress) {
+                Text(
+                    text = stringResource(Res.string.fstek_xml_loading),
+                    modifier = Modifier.padding(horizontal = 22.dp)
+                )
+            } else {
+                state.importedFstekPath?.let { path ->
+                    Text(
+                        text = stringResource(Res.string.fstek_xml_loaded, File(path).name, state.softwareCatalog.size),
+                        modifier = Modifier.padding(horizontal = 22.dp)
+                    )
+                }
+            }
+            state.fstekImportError?.let { error ->
+                Text(
+                    text = error,
+                    color = ErrorColor,
+                    modifier = Modifier.padding(horizontal = 22.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

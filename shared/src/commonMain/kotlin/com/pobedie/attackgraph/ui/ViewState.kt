@@ -8,6 +8,7 @@ import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.Tactic
 import com.pobedie.attackgraph.core.entity.Technique
+import com.pobedie.attackgraph.core.entity.VulnerableSoftware
 
 data class ViewState(
     val stage: Stage = Stage.Import,
@@ -25,9 +26,15 @@ data class ViewState(
     val filePath: String = "",
     val fileError: String? = null,
     val isProvidedAtlasDateSelected: Boolean = false,
+    val isAtlasImported: Boolean = false,
+    val importedFstekPath: String? = null,
+    val isFstekImportInProgress: Boolean = false,
+    val fstekImportError: String? = null,
+
+    // System configuration stage
+    val softwareCatalog: List<VulnerableSoftware> = emptyList(),
 
     // Technique selection stage
-    val isTechniqueSelectionStageAvailable: Boolean = false,
     val tactics: List<Tactic> = listOf(),
     val isTargetSelectionInProgress: Boolean = false,
     val isRootSelectionInProgress: Boolean = false,
@@ -69,6 +76,9 @@ data class ViewState(
     val dmRequestError: DmRequestError? = null,
     val isDmAdded: Boolean = false
 ) {
+    val isSystemConfigurationStageAvailable: Boolean get() = isAtlasImported && importedFstekPath != null
+    val isTechniqueSelectionStageAvailable: Boolean get() = isSystemConfigurationStageAvailable
+
     val selectedTechniquesIds = hosts.flatMap { it.techniquesIds }
 
     val confidenceFilteredEdges: List<Edge>
@@ -100,6 +110,7 @@ enum class RootNodeGoal {
 
 enum class Stage {
     Import,
+    SystemConfiguration,
     TechniqueSelection, // User selects techniques from tactics. Similar to MITRE ATLAS site
     FirewallMapping, // User maps allowed routes between hosts
     AttackVectorsBuilding, // User draws edges between nodes and sets risk and penalty values

@@ -24,6 +24,7 @@ import com.pobedie.attackgraph.ui.theme.MainBackground
 import com.pobedie.attackgraph.ui.theme.StageBarBackground
 import com.pobedie.attackgraph.ui.stages.AttackGraph
 import com.pobedie.attackgraph.ui.stages.ImportStage
+import com.pobedie.attackgraph.ui.stages.SystemConfiguration
 import com.pobedie.attackgraph.ui.stages.TechniqueSelection
 import com.pobedie.attackgraph.ui.components.DmErrorDialog
 import com.pobedie.attackgraph.ui.components.Console
@@ -40,6 +41,8 @@ import attackgraph.shared.generated.resources.possible_attack_vectors_button
 import attackgraph.shared.generated.resources.possible_attack_vectors_hint
 import attackgraph.shared.generated.resources.select_techniques_button
 import attackgraph.shared.generated.resources.select_techniques_hint
+import attackgraph.shared.generated.resources.system_configuration_hint
+import attackgraph.shared.generated.resources.system_configuration_title
 import com.pobedie.attackgraph.ui.stages.FirewallMapping
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -78,14 +81,21 @@ fun MainScreen(
         ) {
             item {
                 StageButton(
-                    onClick = {
-                        viewModel.switchToImportStage()
-                        viewModel.importAtlasData()
-                              },
+                    onClick = viewModel::switchToImportStage,
                     buttonText = stringResource(Res.string.import_tab),
                     hintText = stringResource(Res.string.import_hint),
                     isHighlighted = state.stage == Stage.Import,
                     isEnabled = true
+                )
+            }
+            StageArrow()
+            item {
+                StageButton(
+                    onClick = viewModel::switchToSystemConfigurationStage,
+                    buttonText = stringResource(Res.string.system_configuration_title),
+                    hintText = stringResource(Res.string.system_configuration_hint),
+                    isHighlighted = state.stage == Stage.SystemConfiguration,
+                    isEnabled = state.isSystemConfigurationStageAvailable
                 )
             }
             StageArrow()
@@ -146,6 +156,7 @@ fun MainScreen(
         ) {
             when (state.stage) {
                 Stage.Import -> ImportStage(viewModel, state)
+                Stage.SystemConfiguration -> SystemConfiguration(viewModel, state)
                 Stage.TechniqueSelection -> TechniqueSelection(viewModel, state)
                 Stage.FirewallMapping -> FirewallMapping(viewModel, state)
                 Stage.AttackVectorsBuilding,
