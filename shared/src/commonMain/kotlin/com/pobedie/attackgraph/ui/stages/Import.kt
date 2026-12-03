@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,14 +62,20 @@ import attackgraph.shared.generated.resources.or_use_included_data
 import attackgraph.shared.generated.resources.select_yaml_file_content_desc
 import attackgraph.shared.generated.resources.select_yaml_file_dialog_title
 import attackgraph.shared.generated.resources.select_yaml_file_placeholder
+import attackgraph.shared.generated.resources.select_fstek_xml_file
 import attackgraph.shared.generated.resources.use_included_data_checkbox
+import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.ui.Language
 import com.pobedie.attackgraph.ui.DmConnectionStatus
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
 import com.pobedie.attackgraph.ui.components.DmConfidenceSlider
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -149,6 +156,40 @@ fun ImportStage(
                 Text(
                     text = stringResource(Res.string.use_included_data_checkbox),
                 )
+            }
+
+            val xmlPickerTitle = stringResource(Res.string.select_fstek_xml_file)
+            val scope = rememberCoroutineScope()
+            var isParsingXml by remember { mutableStateOf(false) }
+            Button(
+                modifier = Modifier.padding(horizontal = 22.dp),
+                enabled = !isParsingXml,
+                onClick = {
+                    val path = openFilePicker(title = xmlPickerTitle, extension = ".xml")
+                    if (path != null) {
+                        isParsingXml = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    require(path.endsWith(".xml", ignoreCase = true)) {
+                                        "Select an XML file."
+                                    }
+                                    val vulnerabilities = parseAiVulnerabilitiesFromXml(path)
+                                    println("FSTEC XML: ${vulnerabilities.size} AI vulnerabilities")
+                                    vulnerabilities.forEach { println(it) }
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                System.err.println("Could not import FSTEC XML: ${e.message}")
+                            } finally {
+                                isParsingXml = false
+                            }
+                        }
+                    }
+                }
+            ) {
+                Text(xmlPickerTitle)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -366,27 +407,21 @@ private fun FileSelectionField(
 }
 
 fun openFilePicker(
-    title: String? = null
+    title: String? = null,
+    extension: String = ".yaml"
 ): String? {
     val resolvedTitle = title ?: runBlocking { getString(Res.string.select_yaml_file_dialog_title) }
     val window = Frame(resolvedTitle)
     val dialog = FileDialog(window, resolvedTitle, FileDialog.LOAD)
-    window.setSize(800, 600)
-    window.setLocationRelativeTo(null)
-    val allowedExtensions = listOf(".yaml")
-
-    if (allowedExtensions.isNotEmpty()) {
-        dialog.setFilenameFilter { _, name ->
-            allowedExtensions.any { name.lowercase().endsWith(it) }
-        }
-    }
-
-    dialog.isVisible = true
-
-    return if (dialog.file != null) {
-        File(dialog.directory, dialog.file).absolutePath
-    } else {
-        null // User cancelled
+    return try {
+        window.setSize(800, 600)
+        window.setLocationRelativeTo(null)
+        dialog.setFilenameFilter { _, name -> name.endsWith(extension, ignoreCase = true) }
+        dialog.isVisible = true
+        dialog.file?.let { File(dialog.directory, it).absolutePath }
+    } finally {
+        dialog.dispose()
+        window.dispose()
     }
 }
 

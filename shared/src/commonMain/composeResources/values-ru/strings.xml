@@ -24,6 +24,7 @@
     <string name="select_yaml_file_placeholder">Выберите yaml файл из MITRE ATLAS</string>
     <string name="select_yaml_file_content_desc">Выбрать yaml файл</string>
     <string name="select_yaml_file_dialog_title">Выберите yaml файл MITRE ATLAS</string>
+    <string name="select_fstek_xml_file">Выбрать XML-файл ФСТЭК</string>
     <string name="select_techniques_title">Выберите техники для различных тактик</string>
     <string name="achieve_label">Цель:</string>
     <string name="highest_severity_label">наивысшая опасность</string>

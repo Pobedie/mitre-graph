@@ -24,6 +24,7 @@
     <string name="select_yaml_file_placeholder">Select yaml file from MITRE ATLAS</string>
     <string name="select_yaml_file_content_desc">Select yaml file</string>
     <string name="select_yaml_file_dialog_title">Select MITRE ATLAS yaml file</string>
+    <string name="select_fstek_xml_file">Select FSTEC XML file</string>
     <string name="select_techniques_title">Select techniques for different tactics</string>
     <string name="achieve_label">Achieve:</string>
     <string name="highest_severity_label">highest severity</string>
