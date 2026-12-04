@@ -36,10 +36,8 @@ data class UsageData(
     val output_tokens: Int? = null
 )
 
-@Serializable
-data class DecisionOutput(
-    val sourceId: String,
-    val targetId: String,
+data class TechniqueScore(
+    val techniqueId: String,
     val confidence: Float,
 )
 

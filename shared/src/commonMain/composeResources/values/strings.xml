@@ -41,8 +41,6 @@
     <string name="tactic_description_content_desc">Tactic description</string>
     <string name="technique_description_content_desc">Technique description</string>
     <string name="deselect_hint">Right click anywhere to deselect</string>
-    <string name="searching_attack_vectors">Searching attack vectors</string>
-    <string name="techniques_processed_format">%1$d / %2$d techniques processed</string>
     <string name="set_as_irrelevant">Set as irrelevant</string>
     <string name="set_as_relevant">Set as relevant</string>
     <string name="show_mitigation_info_content_desc">Show mitigation info</string>
@@ -92,15 +90,14 @@
     <string name="dm_confidence_threshold">Minimum model confidence: %1$d% (inclusive)</string>
     <string name="dm_model_hint">Enter a model ID manually or choose from the dropdown.</string>
     <string name="dm_model_warning">The selected model must be a decision model . Model compatibility is not checked automatically.</string>
-    <string name="dm_find_vectors">Find attack vectors with decision model</string>
     <string name="dm_error_title">DM request failed</string>
     <string name="dm_error_code">Error code: %1$s</string>
     <string name="dm_error_no_status">No HTTP response received</string>
     <string name="dm_error_retry">Retry</string>
     <string name="dm_error_cancel">Cancel</string>
     <string name="dm_advanced_settings">Advanced settings</string>
-    <string name="dm_target_batch_size">Target processing batch size: %1$d</string>
-    <string name="dm_target_batch_size_hint">Maximum number of candidate target techniques included in each decision-model request for one source technique. Larger batches include more targets per request but require more compute and larger context window; smaller batches send more requests but are easier to compute and more compatible with model's context windows.</string>
+    <string name="dm_target_batch_size">Technique review batch size: %1$d</string>
+    <string name="dm_target_batch_size_hint">Maximum number of ATLAS techniques sent in one request for each vulnerability.</string>
     <string name="system_configuration_title">System configuration</string>
     <string name="system_configuration_hint">Assign software to hosts</string>
     <string name="system_configuration_continue">View found vulnerabilities</string>
@@ -141,4 +138,13 @@
     <string name="vulnerability_class_architecture">Architecture vulnerability</string>
     <string name="vulnerability_class_multifactor">Multifactor vulnerability</string>
     <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
+    <string name="vulnerability_suggested_techniques_title">Suggested ATLAS matches</string>
+    <string name="vulnerability_suggested_techniques_empty">No suggestions above the configured confidence threshold.</string>
+    <string name="vulnerability_suggested_technique">%1$s · %2$s (confidence %3$s)</string>
+    <string name="vulnerability_review_button">Review with the decision model</string>
+    <string name="vulnerability_review_in_progress">Reviewing vulnerabilities…</string>
+    <string name="vulnerability_review_failed">Could not review vulnerabilities. Try again.</string>
+    <string name="vulnerability_review_configure">Set the endpoint and model during import to start the review.</string>
+    <string name="vulnerability_review_confirm">Send FSTEC vulnerability records and ATLAS technique descriptions to %1$s for classification?</string>
+    <string name="vulnerability_review_start">Start review</string>
 </resources>

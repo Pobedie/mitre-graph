@@ -1,8 +1,10 @@
 package com.pobedie.attackgraph.core.entity
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
 @Immutable
+@Serializable
 data class FstekAiVulnerability(
     val identifier: String,
     val name: String,
@@ -13,6 +15,7 @@ data class FstekAiVulnerability(
     val cvss: Cvss?,
 )
 
+@Serializable
 data class VulnerableSoftware(
     val name: String,
     val vendor: String,
@@ -20,6 +23,12 @@ data class VulnerableSoftware(
     val platform: String,
     val os: String,
     val type: List<String> // with "ПО для разработки ИИ" removed
+)
+
+data class VulnerabilityTechniqueSuggestion(
+    val techniqueId: String,
+    val techniqueName: String,
+    val confidence: Float
 )
 
 internal fun VulnerableSoftware.productKey() = name.trim().lowercase() to vendor.trim().lowercase()
@@ -56,6 +65,7 @@ enum class VulnerabilityClass {
     Multifactor
 }
 
+@Serializable
 data class Cvss(
     val main: Float,
     val attackVector: AttackVectors,

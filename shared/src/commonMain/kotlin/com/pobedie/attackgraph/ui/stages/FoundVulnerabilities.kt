@@ -17,12 +17,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import attackgraph.shared.generated.resources.Res
+import attackgraph.shared.generated.resources.dm_error_cancel
 import attackgraph.shared.generated.resources.found_vulnerabilities_continue
 import attackgraph.shared.generated.resources.found_vulnerabilities_no_description
 import attackgraph.shared.generated.resources.found_vulnerabilities_no_hosts
@@ -43,13 +49,24 @@ import attackgraph.shared.generated.resources.vulnerability_cvss_details
 import attackgraph.shared.generated.resources.vulnerability_state_potential
 import attackgraph.shared.generated.resources.vulnerability_state_research
 import attackgraph.shared.generated.resources.vulnerability_state_vendor
+import attackgraph.shared.generated.resources.vulnerability_review_button
+import attackgraph.shared.generated.resources.vulnerability_review_configure
+import attackgraph.shared.generated.resources.vulnerability_review_confirm
+import attackgraph.shared.generated.resources.vulnerability_review_failed
+import attackgraph.shared.generated.resources.vulnerability_review_in_progress
+import attackgraph.shared.generated.resources.vulnerability_review_start
+import attackgraph.shared.generated.resources.vulnerability_suggested_technique
+import attackgraph.shared.generated.resources.vulnerability_suggested_techniques_title
+import attackgraph.shared.generated.resources.vulnerability_suggested_techniques_empty
 import com.pobedie.attackgraph.core.entity.Cvss
 import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
 import com.pobedie.attackgraph.core.entity.VulnerabilityClass
 import com.pobedie.attackgraph.core.entity.VulnerabilityState
+import com.pobedie.attackgraph.core.entity.VulnerabilityTechniqueSuggestion
 import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
 import com.pobedie.attackgraph.core.entity.productKey
 import com.pobedie.attackgraph.core.entity.variantKey
+import com.pobedie.attackgraph.network.decisionApiEndpoint
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
 import com.pobedie.attackgraph.ui.theme.HostItemSelectionBackground
@@ -63,6 +80,30 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
         indexSoftwareVulnerabilities(state.importedVulnerabilities)
     }
     val hostScroll = rememberLazyListState()
+    val hasVulnerabilities = state.hosts.any { host ->
+        host.software.any { software -> vulnerabilityIndex.containsKey(software.productKey() to software.variantKey()) }
+    }
+    var endpointToConfirm by remember { mutableStateOf<String?>(null) }
+    endpointToConfirm?.let { endpoint ->
+        AlertDialog(
+            onDismissRequest = { endpointToConfirm = null },
+            title = { Text(stringResource(Res.string.vulnerability_review_button)) },
+            text = { Text(stringResource(Res.string.vulnerability_review_confirm, endpoint)) },
+            confirmButton = {
+                Button(onClick = {
+                    endpointToConfirm = null
+                    viewModel.mapVulnerabilitiesToTechniques(endpoint)
+                }) {
+                    Text(stringResource(Res.string.vulnerability_review_start))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { endpointToConfirm = null }) {
+                    Text(stringResource(Res.string.dm_error_cancel))
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -74,6 +115,27 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
             color = PrimaryTextColor,
             modifier = Modifier.semantics { heading() }
         )
+
+        if (hasVulnerabilities) {
+            Button(
+                onClick = { endpointToConfirm = decisionApiEndpoint(state.dmUrl, "systemone") },
+                enabled = state.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
+            ) {
+                Text(stringResource(
+                    if (state.isVulnerabilityReviewInProgress) Res.string.vulnerability_review_in_progress
+                    else Res.string.vulnerability_review_button
+                ))
+            }
+            if (!state.isVulnerabilityReviewConfigured) {
+                Text(stringResource(Res.string.vulnerability_review_configure), color = SecondaryTextColor)
+            }
+            if (state.vulnerabilityReviewFailed) {
+                Text(
+                    stringResource(Res.string.vulnerability_review_failed),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
 
         LazyRow(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -139,7 +201,12 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
                                 val modifier = Modifier.fillMaxWidth().padding(start = 12.dp)
                                 Column(modifier) {
                                     if (vulnerabilityIndex > 0) HorizontalDivider()
-                                    VulnerabilityDetails(vulnerabilities[vulnerabilityIndex])
+                                    val vulnerability = vulnerabilities[vulnerabilityIndex]
+                                    VulnerabilityDetails(
+                                        vulnerability = vulnerability,
+                                        suggestions = state.vulnerabilityTechniqueSuggestions[vulnerability.identifier],
+                                        confidenceThreshold = state.dmConfidenceThreshold
+                                    )
                                 }
                             }
                         }
@@ -164,7 +231,11 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
 }
 
 @Composable
-private fun VulnerabilityDetails(vulnerability: FstekAiVulnerability) {
+private fun VulnerabilityDetails(
+    vulnerability: FstekAiVulnerability,
+    suggestions: List<VulnerabilityTechniqueSuggestion>?,
+    confidenceThreshold: Float
+) {
     SelectionContainer {
         Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -201,6 +272,33 @@ private fun VulnerabilityDetails(vulnerability: FstekAiVulnerability) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = PrimaryTextColor
             )
+            if (suggestions != null) {
+                val visibleSuggestions = suggestions.filter { it.confidence > confidenceThreshold }
+                Text(
+                    text = stringResource(Res.string.vulnerability_suggested_techniques_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = PrimaryTextColor
+                )
+                if (visibleSuggestions.isEmpty()) {
+                    Text(
+                        text = stringResource(Res.string.vulnerability_suggested_techniques_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SecondaryTextColor
+                    )
+                }
+                visibleSuggestions.forEach { suggestion ->
+                    Text(
+                        text = stringResource(
+                            Res.string.vulnerability_suggested_technique,
+                            suggestion.techniqueId,
+                            suggestion.techniqueName,
+                            suggestion.confidence.toString()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SecondaryTextColor
+                    )
+                }
+            }
         }
     }
 }

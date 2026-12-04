@@ -10,7 +10,6 @@ import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.NodeTactic
 import com.pobedie.attackgraph.core.entity.Tactic
 import com.pobedie.attackgraph.core.entity.Technique
-import com.pobedie.attackgraph.network.DecisionOutput
 import com.pobedie.attackgraph.ui.generateColorFromId
 
 class AttackVectorService {
@@ -104,31 +103,4 @@ class AttackVectorService {
         }
     }
 
-    fun processDmDecisions(
-        decisions: List<DecisionOutput>,
-        hosts: List<Host>,
-        existingEdges: List<Edge>,
-        nodes: List<Node>,
-        confidenceThreshold: Float = 0.5f
-    ): List<Edge> {
-        require(confidenceThreshold.isFinite() && confidenceThreshold in 0f..1f)
-        val dmEdges = decisions.filter { it.confidence >= confidenceThreshold && it.confidence <= 1f }.flatMapTo(mutableSetOf()) { decision ->
-            val startHosts = hosts.filter { it.techniquesIds.contains(decision.sourceId) }
-            val endHosts = hosts.filter { it.techniquesIds.contains(decision.targetId) }
-            
-            val edges = mutableListOf<Edge>()
-            startHosts.forEach { start ->
-                endHosts.forEach { end ->
-                    edges.add(Edge(
-                        startNode = "${start.id}_${decision.sourceId}",
-                        endNode = "${end.id}_${decision.targetId}",
-                        dmConfidence = decision.confidence
-                    ))
-                }
-            }
-            edges
-        }
-        
-        return (existingEdges + dmEdges).distinctBy { it.startNode to it.endNode }
-    }
 }

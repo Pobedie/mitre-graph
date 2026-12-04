@@ -1,6 +1,5 @@
 package com.pobedie.attackgraph.ui
 
-import com.pobedie.attackgraph.core.entity.AttackVector
 import com.pobedie.attackgraph.core.entity.Edge
 import com.pobedie.attackgraph.core.entity.FirewallRule
 import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
@@ -10,6 +9,7 @@ import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.Tactic
 import com.pobedie.attackgraph.core.entity.Technique
 import com.pobedie.attackgraph.core.entity.VulnerableSoftware
+import com.pobedie.attackgraph.core.entity.VulnerabilityTechniqueSuggestion
 
 data class ViewState(
     val stage: Stage = Stage.Import,
@@ -36,6 +36,11 @@ data class ViewState(
     // System configuration stage
     val softwareCatalog: List<VulnerableSoftware> = emptyList(),
 
+    // Found vulnerabilities stage
+    val vulnerabilityTechniqueSuggestions: Map<String, List<VulnerabilityTechniqueSuggestion>> = emptyMap(),
+    val isVulnerabilityReviewInProgress: Boolean = false,
+    val vulnerabilityReviewFailed: Boolean = false,
+
     // Technique selection stage
     val tactics: List<Tactic> = listOf(),
     val isTargetSelectionInProgress: Boolean = false,
@@ -53,7 +58,6 @@ data class ViewState(
 
     // Possible attack vectors stage
     val isPossibleAttackVectorsStageAvailable: Boolean = false,
-    val attackVectors: List<AttackVector> = emptyList(),
     val mitigations: List<Mitigation> = emptyList(),
 
     // App settings
@@ -71,22 +75,15 @@ data class ViewState(
     val availableDmModels: List<String> = emptyList(),
     val isDmModelsLoading: Boolean = false,
     val dmConnectionStatus: DmConnectionStatus = DmConnectionStatus.None,
-    val isAttackVectorSearchingInProgress: Boolean = false,
-    val hasDmProcessedConnections: Boolean = false,
-    val dmProcessedTechniques: Int = 0,
-    val dmTotalTechniques: Int = 0,
     val dmRequestError: DmRequestError? = null,
     val isDmAdded: Boolean = false
 ) {
     val isSystemConfigurationStageAvailable: Boolean get() = isAtlasImported && importedFstekPath != null
     val isFoundVulnerabilitiesStageAvailable: Boolean get() = isSystemConfigurationStageAvailable
     val isTechniqueSelectionStageAvailable: Boolean get() = isSystemConfigurationStageAvailable
+    val isVulnerabilityReviewConfigured: Boolean get() = dmUrl.isNotBlank() && dmModel.isNotBlank()
 
     val selectedTechniquesIds = hosts.flatMap { it.techniquesIds }
-
-    val confidenceFilteredEdges: List<Edge>
-        get() = edges.filter { (it.dmConfidence ?: 1f) >= dmConfidenceThreshold }
-
 }
 
 enum class DmConnectionStatus {

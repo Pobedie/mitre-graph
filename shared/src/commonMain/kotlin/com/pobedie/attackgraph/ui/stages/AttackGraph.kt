@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,10 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -91,13 +86,10 @@ import attackgraph.shared.generated.resources.maturity_realized
 import attackgraph.shared.generated.resources.maturity_unknown
 import attackgraph.shared.generated.resources.mitigation_full_description_format
 import attackgraph.shared.generated.resources.p_label
-import attackgraph.shared.generated.resources.dm_find_vectors
-import attackgraph.shared.generated.resources.searching_attack_vectors
 import attackgraph.shared.generated.resources.set_as_irrelevant
 import attackgraph.shared.generated.resources.set_as_relevant
 import attackgraph.shared.generated.resources.show_mitigation_info_content_desc
 import attackgraph.shared.generated.resources.technique_description_content_desc
-import attackgraph.shared.generated.resources.techniques_processed_format
 import attackgraph.shared.generated.resources.unknown_value
 import com.pobedie.attackgraph.ui.theme.*
 import com.dk.kuiver.model.KuiverNode
@@ -117,12 +109,10 @@ import com.pobedie.attackgraph.core.entity.EdgeState
 import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.TechniqueMaturity
-import com.pobedie.attackgraph.ui.DmConnectionStatus
 import com.pobedie.attackgraph.ui.Stage
 import com.pobedie.attackgraph.ui.ViewModel
 import com.pobedie.attackgraph.ui.ViewState
 import com.pobedie.attackgraph.ui.components.DeleteButton
-import com.pobedie.attackgraph.ui.components.DmConfidenceSlider
 import com.pobedie.attackgraph.ui.components.FloatInputField
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -149,13 +139,8 @@ fun AttackGraph(
         }
     }
 
-    val filteredEdges = remember(state.edges, state.dmConfidenceThreshold) {
-        state.confidenceFilteredEdges
-    }
-    val edges = remember(filteredEdges) {
-        filteredEdges.map { _edge ->
-            _edge.startNode to _edge.endNode
-        }
+    val edges = remember(state.edges) {
+        state.edges.map { edge -> edge.startNode to edge.endNode }
     }
 
     // Create graph structure
@@ -355,7 +340,7 @@ fun AttackGraph(
                     isSelected = node.id == state.selectedNode,
                     isTarget = state.targetTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
                     isRoot = state.rootTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
-                    isEnabled = state.stage == Stage.AttackVectorsBuilding && !state.isAttackVectorSearchingInProgress,
+                    isEnabled = state.stage == Stage.AttackVectorsBuilding,
                     onClick = {
                         viewModel.setNodeConnection(node.id)
                     },
@@ -411,9 +396,8 @@ fun AttackGraph(
                                     TechniqueEdge(
                                         probability = _edge.probability,
                                         isSelected = isSelected,
-                                        isEnabled = (state.stage == Stage.AttackVectorsBuilding ||
-                                                state.stage == Stage.EdgeValueCalculation) &&
-                                                !state.isAttackVectorSearchingInProgress,
+                                        isEnabled = state.stage == Stage.AttackVectorsBuilding ||
+                                                state.stage == Stage.EdgeValueCalculation,
                                         onClick = {
                                             viewModel.selectEdge(
                                                 _edge.startNode,
@@ -443,101 +427,17 @@ fun AttackGraph(
             }
         )
 
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart)
-        ) {
-            val dmUiWidth = 300.dp
-            if (state.stage == Stage.AttackVectorsBuilding &&
-                state.hasDmProcessedConnections &&
-                !state.isAttackVectorSearchingInProgress
-            ) {
-                Surface(
-                    modifier = Modifier.padding(8.dp).width(dmUiWidth),
-                    shape = RoundedCornerShape(8.dp),
-                    tonalElevation = 3.dp
-                ) {
-                    DmConfidenceSlider(
-                        value = state.dmConfidenceThreshold,
-                        onValueChange = { viewModel.updateDmConfidenceThreshold(it) },
-                        onValueChangeFinished = { viewModel.saveDmSettings() },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = state.stage == Stage.AttackVectorsBuilding && state.dmConnectionStatus == DmConnectionStatus.Connected,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Button(
-                    enabled = state.dmConnectionStatus == DmConnectionStatus.Connected && !state.isAttackVectorSearchingInProgress,
-                    modifier = Modifier.padding(horizontal = 8.dp).width(dmUiWidth),
-                    onClick = { viewModel.findAttackVectorsViaDecisionModel() }
-
-                ) {
-                    if (state.isAttackVectorSearchingInProgress) {
-                        Text(stringResource(Res.string.searching_attack_vectors))
-                    } else {
-                        Text(stringResource(Res.string.dm_find_vectors))
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = state.stage == Stage.AttackVectorsBuilding || state.stage == Stage.EdgeValueCalculation,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Text(
-                    modifier = Modifier.padding(4.dp),
-                    text = stringResource(Res.string.deselect_hint),
-                    color = DeselectHint
-                )
-            }
-        }
-
         AnimatedVisibility(
-            visible = state.isAttackVectorSearchingInProgress,
+            visible = state.stage == Stage.AttackVectorsBuilding || state.stage == Stage.EdgeValueCalculation,
+            modifier = Modifier.align(Alignment.BottomStart),
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            Column (
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = stringResource(Res.string.searching_attack_vectors),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                val progress = if (state.dmTotalTechniques > 0) {
-                    (state.dmProcessedTechniques.toFloat() / state.dmTotalTechniques).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth(0.5f)
-                        .height(8.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        stringResource(
-                            Res.string.techniques_processed_format,
-                            state.dmProcessedTechniques,
-                            state.dmTotalTechniques
-                        ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                modifier = Modifier.padding(4.dp),
+                text = stringResource(Res.string.deselect_hint),
+                color = DeselectHint
+            )
         }
     }
 }

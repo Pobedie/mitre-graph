@@ -23,15 +23,20 @@ import com.pobedie.attackgraph.core.entity.FirewallRule
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.core.entity.UserSettings
 import com.pobedie.attackgraph.core.entity.VulnerableSoftware
+import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
+import com.pobedie.attackgraph.core.entity.productKey
+import com.pobedie.attackgraph.core.entity.variantKey
 import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.core.isEdgeAllowed
 import com.pobedie.attackgraph.network.DmRequestException
 import com.pobedie.attackgraph.network.DmService
+import com.pobedie.attackgraph.network.decisionApiEndpoint
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
@@ -92,6 +97,7 @@ class ViewModel(
     }
 
     private var pathConsoleJob: Job? = null
+    private var vulnerabilityReviewJob: Job? = null
     private val _state = MutableStateFlow<ViewState>(ViewState())
     val state = _state.asStateFlow()
 
@@ -145,10 +151,9 @@ class ViewModel(
         }
 
     private fun ViewState.withResolvedGraphState(resolvedTargets: List<Pair<String, String>>): ViewState {
-        val filteredEdges = confidenceFilteredEdges
         val roots = if (rootNodeGoal == RootNodeGoal.Automatic) {
-            val incomingNodes = filteredEdges.mapTo(mutableSetOf()) { it.endNode }
-            val outgoingNodes = filteredEdges.mapTo(mutableSetOf()) { it.startNode }
+            val incomingNodes = edges.mapTo(mutableSetOf()) { it.endNode }
+            val outgoingNodes = edges.mapTo(mutableSetOf()) { it.startNode }
             nodes.filter { it.id !in incomingNodes && it.id in outgoingNodes }
                 .map { it.techniqueId to it.hostId }
         } else rootTechniques
@@ -156,15 +161,14 @@ class ViewModel(
         return copy(
             rootTechniques = roots,
             selectedEdge = selectedEdge?.takeIf { selected ->
-                filteredEdges.any { it.startNode == selected.first && it.endNode == selected.second }
+                edges.any { it.startNode == selected.first && it.endNode == selected.second }
             },
-            isPossibleAttackVectorsStageAvailable = filteredEdges.size >= 3 &&
-                    filteredEdges.none { it.probability == null } &&
-                    filteredEdges.any { edge ->
+            isPossibleAttackVectorsStageAvailable = edges.size >= 3 &&
+                    edges.none { it.probability == null } &&
+                    edges.any { edge ->
                         resolvedTargets.any { target -> edge.endNode == "${target.second}_${target.first}" }
                     },
-            isAttackVectorMappingStageAvailable = resolvedTargets.isNotEmpty() &&
-                    dmConnectionStatus != DmConnectionStatus.Connecting,
+            isAttackVectorMappingStageAvailable = resolvedTargets.isNotEmpty(),
             isFirewallMappingStageAvailable = hosts.count { it.techniquesIds.isNotEmpty() } >= 2
         )
     }
@@ -201,14 +205,7 @@ class ViewModel(
 
     fun updateDmConfidenceThreshold(threshold: Float) {
         require(threshold.isFinite() && threshold in 0f..1f)
-        if (state.value.dmConfidenceThreshold == threshold) return
-        _state.update {
-            it.copy(dmConfidenceThreshold = threshold)
-                .withResolvedGraphState(getResolvedTargetTechniques(it))
-        }
-        if (state.value.stage == Stage.PossibleAttackVectors) {
-            switchToPossibleAttackVectors()
-        }
+        _state.update { it.copy(dmConfidenceThreshold = threshold) }
     }
 
     fun updateDmTargetBatchSize(size: Int) {
@@ -321,73 +318,6 @@ class ViewModel(
         }
     }
 
-    fun findAttackVectorsViaDecisionModel() {
-        val currentState = state.value
-        if (currentState.isAttackVectorSearchingInProgress) return
-        val total = currentState.nodes.map { it.techniqueId }.distinct().size
-        _state.update {
-            it.copy(
-                isAttackVectorSearchingInProgress = true,
-                hasDmProcessedConnections = false,
-                dmProcessedTechniques = 0,
-                dmTotalTechniques = total
-            )
-        }
-        scope.launch {
-            try {
-                val decisions = dmService.fetchDecision(
-                    url = currentState.dmUrl,
-                    apiKey = currentState.dmApiKey,
-                    model = currentState.dmModel,
-                    techniques = currentState.nodes,
-                    mitigations = currentState.mitigations,
-                    attackVectors = currentState.attackVectors,
-                    targetBatchSize = currentState.dmTargetBatchSize,
-                    onProgress = { processed, totalTechs ->
-                        _state.update {
-                            it.copy(
-                                dmProcessedTechniques = processed,
-                                dmTotalTechniques = totalTechs
-                            )
-                        }
-                    },
-                    onError = ::awaitDmRetry
-                )
-
-                val newEdges = attackVectorService.processDmDecisions(
-                    decisions = decisions,
-                    hosts = currentState.hosts,
-                    existingEdges = currentState.edges,
-                    nodes = currentState.nodes,
-                    // Retain every valid decision so lowering the slider can restore its edges.
-                    confidenceThreshold = 0f
-                )
-                
-                val updatedEdges = calculateProbabilitiesSimple(newEdges, currentState.nodes)
-
-                _state.update {
-                    it.copy(
-                        edges = updatedEdges,
-                        hasDmProcessedConnections = true
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(dmConnectionStatus = DmConnectionStatus.Failed) }
-                e.printStackTrace()
-            } finally {
-                _state.update {
-                    it.copy(
-                        isAttackVectorSearchingInProgress = false,
-                        dmProcessedTechniques = 0,
-                        dmTotalTechniques = 0
-                    )
-                }
-            }
-        }
-    }
-
     fun switchToImportStage() {
         clearConsole()
         _state.update { it.copy(stage = Stage.Import) }
@@ -403,6 +333,54 @@ class ViewModel(
         if (!state.value.isFoundVulnerabilitiesStageAvailable) return
         clearConsole()
         _state.update { it.copy(stage = Stage.FoundVulnerabilities) }
+    }
+
+    fun mapVulnerabilitiesToTechniques(endpoint: String) {
+        val current = state.value
+        if (current.isVulnerabilityReviewInProgress || !current.isVulnerabilityReviewConfigured ||
+            current.stage != Stage.FoundVulnerabilities ||
+            endpoint != decisionApiEndpoint(current.dmUrl, "systemone")
+        ) return
+
+        _state.update { it.copy(isVulnerabilityReviewInProgress = true, vulnerabilityReviewFailed = false) }
+        vulnerabilityReviewJob = scope.launch {
+            try {
+                val vulnerabilities = withContext(Dispatchers.Default) {
+                    val index = indexSoftwareVulnerabilities(current.importedVulnerabilities)
+                    current.hosts.flatMap { host ->
+                        host.software.flatMap { software ->
+                            index[software.productKey() to software.variantKey()].orEmpty()
+                        }
+                    }.distinctBy { it.identifier }
+                }
+                val (techniques, _) = mainRepository.getTacticsWithTechniques()
+                if (vulnerabilities.isEmpty() || techniques.isEmpty()) return@launch
+
+                val suggestions = dmService.reviewVulnerabilityTechniques(
+                    endpoint = endpoint,
+                    apiKey = current.dmApiKey,
+                    model = current.dmModel,
+                    fstekRecords = vulnerabilities,
+                    mitreTechniques = techniques,
+                    batchSize = current.dmTargetBatchSize,
+                    onError = ::awaitDmRetry
+                )
+                _state.update { it.copy(vulnerabilityTechniqueSuggestions = suggestions) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(vulnerabilityReviewFailed = true) }
+            } finally {
+                _state.update { it.copy(isVulnerabilityReviewInProgress = false) }
+            }
+        }
+    }
+
+    private suspend fun clearVulnerabilityReview() {
+        vulnerabilityReviewJob?.cancelAndJoin()
+        _state.update {
+            it.copy(vulnerabilityTechniqueSuggestions = emptyMap(), vulnerabilityReviewFailed = false)
+        }
     }
 
     fun switchToTechniqueSelectionStage() {
@@ -470,8 +448,7 @@ class ViewModel(
                     nodes = nodes,
                     edges = calculatedEdges,
                     selectedNode = null,
-                    targetTechniques = resolvedTargets,
-                    attackVectors = attackVectors
+                    targetTechniques = resolvedTargets
                 )
             }
 
@@ -582,7 +559,7 @@ class ViewModel(
         val currentState = state.value.withResolvedGraphState(resolvedTargets)
         val result = pathfinderService.calculatePaths(
             nodes = currentState.nodes,
-            edges = currentState.confidenceFilteredEdges,
+            edges = currentState.edges,
             rootTechniques = currentState.rootTechniques,
             targetTechniques = resolvedTargets
         )
@@ -616,7 +593,6 @@ class ViewModel(
             }
             _state.update {
                 if (it.stage == Stage.PossibleAttackVectors &&
-                    it.dmConfidenceThreshold == currentState.dmConfidenceThreshold &&
                     it.edges == calculatedEdges
                 ) {
                     it.copy(consoleText = lines.joinToString("\n"), isConsoleFrozen = true)
@@ -641,6 +617,7 @@ class ViewModel(
                     val parsed = parseAiVulnerabilitiesFromXml(path)
                     parsed to parsed.flatMap { it.software }.distinct()
                 }
+                clearVulnerabilityReview()
                 _state.update {
                     it.copy(
                         importedFstekPath = path,
@@ -683,6 +660,7 @@ class ViewModel(
                     val fileContent = fileBinary.decodeToString()
                     if (fileContent.isNotBlank()) {
                         mainRepository.importMitreAtlasData(fileContent)
+                        clearVulnerabilityReview()
                     } else {
                         val error = getString(Res.string.file_blank_error, state.value.filePath)
                         _state.update { it.copy(fileError = error) }

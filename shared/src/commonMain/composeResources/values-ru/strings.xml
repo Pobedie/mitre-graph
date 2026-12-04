@@ -41,8 +41,6 @@
     <string name="tactic_description_content_desc">Описание тактики</string>
     <string name="technique_description_content_desc">Описание техники</string>
     <string name="deselect_hint">Щелкните правой кнопкой мыши в любом месте, чтобы отменить выбор</string>
-    <string name="searching_attack_vectors">Поиск векторов атак</string>
-    <string name="techniques_processed_format">%1$d / %2$d техник обработано</string>
     <string name="set_as_irrelevant">Пометить как нерелевантное</string>
     <string name="set_as_relevant">Пометить как релевантное</string>
     <string name="show_mitigation_info_content_desc">Показать информацию о мерах защиты</string>
@@ -92,15 +90,14 @@
     <string name="dm_confidence_threshold">Минимальная уверенность модели: %1$d% (включительно)</string>
     <string name="dm_model_hint">Введите ID модели вручную или выберите из списка.</string>
     <string name="dm_model_warning">Выбранная модель должна быть моделью принятия решений (Decision Model). Совместимость модели не проверяется автоматически.</string>
-    <string name="dm_find_vectors">Найти векторы атак с моделью принятия решений</string>
     <string name="dm_error_title">Ошибка запроса к DM</string>
     <string name="dm_error_code">Код ошибки: %1$s</string>
     <string name="dm_error_no_status">HTTP-ответ не получен</string>
     <string name="dm_error_retry">Повторить</string>
     <string name="dm_error_cancel">Отмена</string>
     <string name="dm_advanced_settings">Дополнительные настройки</string>
-    <string name="dm_target_batch_size">Размер пакета целевых техник: %1$d</string>
-    <string name="dm_target_batch_size_hint">Максимальное число возможных целевых техник в одном запросе к модели принятия решений для одной исходной техники. Большие пакеты содержат больше целевых техник в одном запросе, но потребляют больше вычислительных ресурсов и требуют большее контекстное окно; меньшие пакеты требуют больше запросов, но более эффективны и совместимы с контекстными окнами большинства моделей. По умолчанию: 5.</string>
+    <string name="dm_target_batch_size">Размер пакета техник для проверки: %1$d</string>
+    <string name="dm_target_batch_size_hint">Максимальное число техник ATLAS в одном запросе для каждой уязвимости.</string>
     <string name="system_configuration_title">Конфигурация системы</string>
     <string name="system_configuration_hint">Назначьте программное обеспечение хостам</string>
     <string name="system_configuration_continue">Просмотреть найденные уязвимости</string>
@@ -141,4 +138,13 @@
     <string name="vulnerability_class_architecture">Уязвимость архитектуры</string>
     <string name="vulnerability_class_multifactor">Многофакторная уязвимость</string>
     <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
+    <string name="vulnerability_suggested_techniques_title">Предполагаемые соответствия ATLAS</string>
+    <string name="vulnerability_suggested_techniques_empty">Нет соответствий выше заданного порога уверенности.</string>
+    <string name="vulnerability_suggested_technique">%1$s · %2$s (уверенность %3$s)</string>
+    <string name="vulnerability_review_button">Проверить с моделью принятия решений</string>
+    <string name="vulnerability_review_in_progress">Выполняется проверка уязвимостей…</string>
+    <string name="vulnerability_review_failed">Не удалось проверить уязвимости. Повторите попытку.</string>
+    <string name="vulnerability_review_configure">Укажите адрес и модель на этапе импорта, чтобы запустить проверку.</string>
+    <string name="vulnerability_review_confirm">Отправить записи об уязвимостях ФСТЭК и описания техник ATLAS на %1$s для классификации?</string>
+    <string name="vulnerability_review_start">Начать проверку</string>
 </resources>
