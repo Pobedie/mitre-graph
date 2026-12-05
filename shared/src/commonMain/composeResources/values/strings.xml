@@ -1,6 +1,9 @@
 <resources>
     <string name="import_tab">Import and settings</string>
     <string name="import_button">Import</string>
+    <string name="manual_mode_confirmation">Automated mapping of vulnerabilities to techniques requires both the decision model and the LLM to be connected. Continue in manual mode?</string>
+    <string name="manual_mode_continue">Continue in manual mode</string>
+    <string name="manual_mode_active">Manual mode is active.</string>
     <string name="import_hint">Import a YAML file with MITRE ATLAS data and configure neural network settings.\n\nYou can find this file at https://github.com/mitre-atlas/atlas-data/blob/main/dist/ or use the included one (it might be not relevant)</string>
     <string name="select_techniques_button">Select techniques</string>
     <string name="select_techniques_hint">Select attack techniques from each tactic</string>
@@ -12,11 +15,15 @@
     <string name="firewall_mapping_title">Allowed routes</string>
     <string name="firewall_mapping_hint">Set allowed routes between hosts</string>
     <string name="dm_settings_title">Decision model settings</string>
+    <string name="llm_settings_title">LLM settings</string>
+    <string name="llm_use_dm_connection">Use the same as for decision model</string>
+    <string name="llm_model_size_hint">The recommended LLM size is 1–4B parameters.</string>
+    <string name="llm_model_warning">The selected model must be an LLM. Model compatibility is not checked automatically.</string>
+    <string name="llm_models_load_error">Could not load models. You can enter a model name manually.</string>
     <string name="dm_url_label">URL</string>
     <string name="dm_api_key_label">API Key (leave empty if model is local)</string>
     <string name="dm_model_label">Model Name</string>
-    <string name="connect_button">Connect</string>
-    <string name="connecting_status">Connecting...</string>
+    <string name="connecting_status">Connecting</string>
     <string name="connection_success">Connected</string>
     <string name="connection_failed">Connection Failed</string>
     <string name="or_use_included_data">or use included data</string>

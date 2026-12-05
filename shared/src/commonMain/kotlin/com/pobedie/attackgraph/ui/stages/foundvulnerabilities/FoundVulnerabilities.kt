@@ -41,6 +41,7 @@ import attackgraph.shared.generated.resources.found_vulnerabilities_no_descripti
 import attackgraph.shared.generated.resources.found_vulnerabilities_no_hosts
 import attackgraph.shared.generated.resources.found_vulnerabilities_none
 import attackgraph.shared.generated.resources.found_vulnerabilities_title
+import attackgraph.shared.generated.resources.manual_mode_active
 import attackgraph.shared.generated.resources.software_none_assigned
 import attackgraph.shared.generated.resources.vulnerability_class_architecture
 import attackgraph.shared.generated.resources.vulnerability_class_code
@@ -127,14 +128,16 @@ internal fun FoundVulnerabilities(
         if (hasVulnerabilities) {
             Button(
                 onClick = { endpointToConfirm = decisionApiEndpoint(settings.dmUrl, "systemone") },
-                enabled = settings.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
+                enabled = !main.isInManualMode && settings.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
             ) {
                 Text(stringResource(
                     if (state.isVulnerabilityReviewInProgress) Res.string.vulnerability_review_in_progress
                     else Res.string.vulnerability_review_button
                 ))
             }
-            if (!settings.isVulnerabilityReviewConfigured) {
+            if (main.isInManualMode) {
+                Text(stringResource(Res.string.manual_mode_active), color = SecondaryTextColor)
+            } else if (!settings.isVulnerabilityReviewConfigured) {
                 Text(stringResource(Res.string.vulnerability_review_configure), color = SecondaryTextColor)
             }
             if (state.vulnerabilityReviewFailed) {

@@ -21,6 +21,7 @@ data class MainViewState(
     val rootNodeGoal: RootNodeGoal = RootNodeGoal.Automatic,
     val rootTechniques: List<Pair<String, String>> = emptyList(),
     val isAtlasImported: Boolean = false,
+    val isInManualMode: Boolean = false,
     val importedFstekPath: String? = null,
     val importedVulnerabilities: List<FstekAiVulnerability> = emptyList(),
     val softwareCatalog: List<VulnerableSoftware> = emptyList(),

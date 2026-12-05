@@ -1,0 +1,17 @@
+ensureLlmSettingsTable:
+CREATE TABLE IF NOT EXISTS llm_settings (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 0),
+    use_decision_model_connection INTEGER NOT NULL CHECK (use_decision_model_connection IN (0, 1)),
+    custom_url TEXT NOT NULL,
+    custom_api_key TEXT NOT NULL,
+    model TEXT NOT NULL
+);
+
+saveLlmSettings:
+INSERT OR REPLACE INTO llm_settings(id, use_decision_model_connection, custom_url, custom_api_key, model)
+VALUES (0, ?, ?, ?, ?);
+
+getLlmSettings:
+SELECT use_decision_model_connection, custom_url, custom_api_key, model
+FROM llm_settings
+WHERE id = 0;

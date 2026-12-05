@@ -1,25 +1,33 @@
 package com.pobedie.attackgraph.ui
 
+import com.pobedie.attackgraph.core.LlmSettingsStore
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
+import com.pobedie.attackgraph.core.entity.LlmSettings
 import com.pobedie.attackgraph.core.entity.Technique
 import com.pobedie.attackgraph.core.entity.UserSettings
 import com.pobedie.attackgraph.network.DmRequestException
 import com.pobedie.attackgraph.network.DmService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 internal class NeuralNetworkModel(
     private val scope: CoroutineScope,
     private val mainRepository: MainRepository,
     private val dmService: DmService,
     private val state: MutableStateFlow<WorkflowState>,
+    private val llmSettingsStore: LlmSettingsStore,
 ) {
     fun withSavedSettings(current: NeuralNetworkState, saved: UserSettings?): NeuralNetworkState =
         current.copy(
@@ -28,11 +36,61 @@ internal class NeuralNetworkModel(
             dmModel = saved?.dmModel ?: "",
             dmConfidenceThreshold = saved?.dmConfidenceThreshold ?: 0.5f,
             dmTargetBatchSize = saved?.dmTargetBatchSize ?: 5,
-            isDmAdded = saved != null,
         )
 
     private fun updateState(transform: (NeuralNetworkState) -> NeuralNetworkState) {
-        state.update { it.copy(neuralNetwork = transform(it.neuralNetwork)) }
+        state.update { workflow ->
+            val previous = workflow.neuralNetwork
+            val next = transform(previous)
+            val connectionChanged = previous.llmUrl != next.llmUrl ||
+                previous.llmApiKey != next.llmApiKey ||
+                previous.llmSettings.useDecisionModelConnection != next.llmSettings.useDecisionModelConnection
+            val llmConnectionStatus = if (connectionChanged || previous.llmSettings.model != next.llmSettings.model) {
+                DmConnectionStatus.None
+            } else {
+                next.llmConnectionStatus
+            }
+            workflow.copy(neuralNetwork = next.copy(
+                llmModels = if (connectionChanged) LlmModelList.Idle else next.llmModels,
+                llmConnectionStatus = llmConnectionStatus,
+            ))
+        }
+    }
+
+    fun updateLlmSettings(transform: (LlmSettings) -> LlmSettings) {
+        val previous = state.value.neuralNetwork.llmSettings
+        val next = transform(previous)
+        if (next == previous) return
+        llmSettingsStore.save(next)
+        updateState { it.copy(llmSettings = next) }
+    }
+
+    fun fetchLlmModels() {
+        val request = LlmModelList.Loading()
+        val previous = state.getAndUpdate { workflow ->
+            val settings = workflow.neuralNetwork
+            if (settings.llmUrl.isBlank() || settings.llmModels is LlmModelList.Loading) {
+                workflow
+            } else {
+                workflow.copy(neuralNetwork = settings.copy(llmModels = request))
+            }
+        }.neuralNetwork
+        if (previous.llmUrl.isBlank() || previous.llmModels is LlmModelList.Loading) return
+
+        scope.launch {
+            var result: LlmModelList = LlmModelList.Idle
+            try {
+                result = LlmModelList.Loaded(dmService.fetchModels(previous.llmUrl, previous.llmApiKey))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                result = LlmModelList.Failed
+            } finally {
+                updateState { current ->
+                    if (current.llmModels === request) current.copy(llmModels = result) else current
+                }
+            }
+        }
     }
 
     suspend fun mapVulnerabilityToTechniques(
@@ -132,50 +190,54 @@ internal class NeuralNetworkModel(
         }
     }
 
-    fun checkDmConnection() {
-        val currentState = state.value.neuralNetwork
-        if (currentState.dmModel.isBlank() || currentState.dmConnectionStatus == DmConnectionStatus.Connecting) return
-        val settings = UserSettings(
-            dmUrl = currentState.dmUrl,
-            dmApiKey = currentState.dmApiKey,
-            dmModel = currentState.dmModel,
-            dmConfidenceThreshold = currentState.dmConfidenceThreshold,
-            dmTargetBatchSize = currentState.dmTargetBatchSize
-        )
-
-        updateState { it.copy(dmConnectionStatus = DmConnectionStatus.Connecting) }
-
-        scope.launch {
-            try {
-                val models = dmService.fetchModels(settings.dmUrl, settings.dmApiKey, ::awaitDmRetry)
-                if (state.value.neuralNetwork.dmUrl != settings.dmUrl || state.value.neuralNetwork.dmApiKey != settings.dmApiKey ||
-                    state.value.neuralNetwork.dmModel != settings.dmModel) return@launch
-                saveDmSettings()
-
-                updateState {
-                    it.copy(
-                        dmConnectionStatus = DmConnectionStatus.Connected,
-                        availableDmModels = models,
-                        isDmAdded = true
-                    )
+    suspend fun checkModelConnections(): Boolean {
+        while (true) {
+            val settings = state.value.neuralNetwork
+            val dmConnection = settings.dmConnection()
+            val llmConnection = settings.llmConnection()
+            val (dmStatus, llmStatus) = coroutineScope {
+                val dmCheck = async { checkConnection(dmConnection) }
+                val llmCheck = async { checkConnection(llmConnection) }
+                dmCheck.await() to llmCheck.await()
+            }
+            val latest = state.getAndUpdate { workflow ->
+                val current = workflow.neuralNetwork
+                if (current.dmConnection() == dmConnection && current.llmConnection() == llmConnection) {
+                    workflow.copy(neuralNetwork = current.copy(
+                        dmConnectionStatus = dmStatus,
+                        llmConnectionStatus = llmStatus,
+                    ))
+                } else {
+                    workflow
                 }
-            } catch (e: CancellationException) {
-                updateState {
-                    if (it.dmConnectionStatus == DmConnectionStatus.Connecting) {
-                        it.copy(dmConnectionStatus = DmConnectionStatus.None)
-                    } else it
-                }
-                throw e
-            } catch (e: Exception) {
-                updateState {
-                    if (it.dmUrl == settings.dmUrl && it.dmApiKey == settings.dmApiKey && it.dmModel == settings.dmModel) {
-                        it.copy(dmConnectionStatus = DmConnectionStatus.Failed)
-                    } else it
-                }
-                e.printStackTrace()
+            }.neuralNetwork
+            if (latest.dmConnection() == dmConnection && latest.llmConnection() == llmConnection) {
+                if (dmStatus == DmConnectionStatus.Connected) saveDmSettings()
+                return dmStatus == DmConnectionStatus.Connected && llmStatus == DmConnectionStatus.Connected
             }
         }
     }
+
+    private suspend fun checkConnection(connection: ModelConnection): DmConnectionStatus {
+        if (connection.url.isBlank() || connection.model.isBlank()) return DmConnectionStatus.None
+        val hasModel = try {
+            withTimeoutOrNull(10.seconds) {
+                connection.model.trim() in dmService.fetchModels(connection.url, connection.apiKey)
+            } == true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        return if (hasModel) DmConnectionStatus.Connected else DmConnectionStatus.Failed
+    }
+
+    private fun NeuralNetworkState.dmConnection() = ModelConnection(dmUrl, dmApiKey, dmModel)
+
+    private fun NeuralNetworkState.llmConnection() = ModelConnection(llmUrl, llmApiKey, llmSettings.model)
+
+    private data class ModelConnection(val url: String, val apiKey: String, val model: String)
+
 }
 
 internal data class NeuralNetworkState(
@@ -188,14 +250,25 @@ internal data class NeuralNetworkState(
     val isDmModelsLoading: Boolean = false,
     val dmConnectionStatus: DmConnectionStatus = DmConnectionStatus.None,
     val dmRequestError: DmRequestError? = null,
-    val isDmAdded: Boolean = false,
+    val llmConnectionStatus: DmConnectionStatus = DmConnectionStatus.None,
+    val llmSettings: LlmSettings = LlmSettings(),
+    val llmModels: LlmModelList = LlmModelList.Idle,
 ) {
-    val isVulnerabilityReviewConfigured: Boolean get() = dmUrl.isNotBlank() && dmModel.isNotBlank()
+    val isVulnerabilityReviewConfigured: Boolean
+        get() = dmConnectionStatus == DmConnectionStatus.Connected && llmConnectionStatus == DmConnectionStatus.Connected
+    val llmUrl: String get() = if (llmSettings.useDecisionModelConnection) dmUrl else llmSettings.customUrl
+    val llmApiKey: String get() = if (llmSettings.useDecisionModelConnection) dmApiKey else llmSettings.customApiKey
+}
+
+internal sealed interface LlmModelList {
+    data object Idle : LlmModelList
+    class Loading : LlmModelList
+    data class Loaded(val names: List<String>) : LlmModelList
+    data object Failed : LlmModelList
 }
 
 enum class DmConnectionStatus {
     None,
-    Connecting,
     Connected,
     Failed
 }

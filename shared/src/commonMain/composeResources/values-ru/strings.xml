@@ -1,6 +1,9 @@
 <resources>
     <string name="import_tab">Импорт и настройки</string>
     <string name="import_button">Импорт</string>
+    <string name="manual_mode_confirmation">Для автоматического сопоставления уязвимостей с техниками необходимо подключить обе модели: модель принятия решений и LLM. Продолжить в ручном режиме?</string>
+    <string name="manual_mode_continue">Продолжить в ручном режиме</string>
+    <string name="manual_mode_active">Включён ручной режим.</string>
     <string name="import_hint">Импорт YAML файла с данными MITRE ATLAS и настройка параметров нейронной сети.\n\nВы можете найти этот файл по адресу https://github.com/mitre-atlas/atlas-data/blob/main/dist/ или использовать включенный (он может быть неактуальным)</string>
     <string name="select_techniques_button">Выбрать техники</string>
     <string name="select_techniques_hint">Выберите техники атак из каждой тактики</string>
@@ -12,11 +15,15 @@
     <string name="firewall_mapping_title">Разрешенные маршруты</string>
     <string name="firewall_mapping_hint">Настройка разрешенных маршрутов между хостами</string>
     <string name="dm_settings_title">Настройки модели принятия решений</string>
+    <string name="llm_settings_title">Настройки LLM</string>
+    <string name="llm_use_dm_connection">Использовать настройки подключения модели принятия решений</string>
+    <string name="llm_model_size_hint">Рекомендуемый размер LLM — 1–4 млрд параметров.</string>
+    <string name="llm_model_warning">Выбранная модель должна быть большой языковой моделью (LLM). Совместимость модели не проверяется автоматически.</string>
+    <string name="llm_models_load_error">Не удалось загрузить список моделей. Введите название модели вручную.</string>
     <string name="dm_url_label">URL</string>
     <string name="dm_api_key_label">API Ключ (оставьте пустым для локальной модели)</string>
     <string name="dm_model_label">Название модели</string>
-    <string name="connect_button">Подключиться</string>
-    <string name="connecting_status">Подключение...</string>
+    <string name="connecting_status">Подключение</string>
     <string name="connection_success">Подключено</string>
     <string name="connection_failed">Ошибка подключения</string>
     <string name="or_use_included_data">или использовать включенные данные</string>

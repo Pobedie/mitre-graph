@@ -53,14 +53,13 @@ fun DmAdvancedSettings(
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // todo: maybe move that to VS
     var expanded by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         TextButton(
             onClick = { expanded = !expanded },
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(vertical = 8.dp)
+            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp)
         ) {
             Text(
                 text = stringResource(Res.string.dm_advanced_settings),

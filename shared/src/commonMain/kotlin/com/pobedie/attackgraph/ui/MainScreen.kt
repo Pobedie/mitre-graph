@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,12 +38,15 @@ import com.pobedie.attackgraph.ui.components.StageButton
 import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.build_attack_vectors_button
 import attackgraph.shared.generated.resources.build_attack_vectors_hint
+import attackgraph.shared.generated.resources.dm_error_cancel
 import attackgraph.shared.generated.resources.firewall_mapping_hint
 import attackgraph.shared.generated.resources.firewall_mapping_title
 import attackgraph.shared.generated.resources.found_vulnerabilities_hint
 import attackgraph.shared.generated.resources.found_vulnerabilities_title
 import attackgraph.shared.generated.resources.import_hint
 import attackgraph.shared.generated.resources.import_tab
+import attackgraph.shared.generated.resources.manual_mode_confirmation
+import attackgraph.shared.generated.resources.manual_mode_continue
 import attackgraph.shared.generated.resources.possible_attack_vectors_button
 import attackgraph.shared.generated.resources.possible_attack_vectors_hint
 import attackgraph.shared.generated.resources.select_techniques_button
@@ -237,6 +243,23 @@ private fun MainContent(viewModel: MainViewModel, snapshot: WorkflowState) {
                     .padding(16.dp)
             )
         }
+    }
+    if (snapshot.importStage.needsManualModeConfirmation) {
+        val dismiss = { viewModel.importStage.answerManualModeConfirmation(false) }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            text = { Text(stringResource(Res.string.manual_mode_confirmation)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.importStage.answerManualModeConfirmation(true) }) {
+                    Text(stringResource(Res.string.manual_mode_continue))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = dismiss) {
+                    Text(stringResource(Res.string.dm_error_cancel))
+                }
+            },
+        )
     }
     snapshot.neuralNetwork.dmRequestError?.let { error ->
         DmErrorDialog(

@@ -10,14 +10,14 @@ import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.ui.ImportViewState
 import com.pobedie.attackgraph.ui.MainViewState
+import com.pobedie.attackgraph.ui.NeuralNetworkModel
 import com.pobedie.attackgraph.ui.Stage
 import com.pobedie.attackgraph.ui.WorkflowState
-import com.pobedie.attackgraph.ui.updateMain
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,20 +28,15 @@ import java.io.File
 internal class ImportViewModel(
     private val scope: CoroutineScope,
     private val mainRepository: MainRepository,
+    private val neuralNetwork: NeuralNetworkModel,
     private val state: MutableStateFlow<WorkflowState>,
     private val clearVulnerabilityToTechniquesMapping: suspend () -> Unit,
     private val logToUiConsole: (String) -> Unit,
 ) {
-    fun observeImportState() {
-        scope.launch {
-            mainRepository.importState.collectLatest { isImportSuccessful ->
-                if (isImportSuccessful) {
-                    state.updateMain {
-                        it.copy(isAtlasImported = true).openSystemConfigurationIfReady()
-                    }
-                }
-            }
-        }
+    private var manualModeConfirmation: CompletableDeferred<Boolean>? = null
+
+    fun answerManualModeConfirmation(continueInManualMode: Boolean) {
+        manualModeConfirmation?.complete(continueInManualMode)
     }
 
     private fun MainViewState.openSystemConfigurationIfReady(): MainViewState =
@@ -68,12 +63,17 @@ internal class ImportViewModel(
                     parsed to parsed.flatMap { it.software }.distinct()
                 }
                 clearVulnerabilityToTechniquesMapping()
-                state.updateMain {
-                    it.copy(
+                state.update { workflow ->
+                    val main = workflow.main.copy(
                         importedFstekPath = path,
                         importedVulnerabilities = vulnerabilities,
-                        softwareCatalog = catalog
-                    ).openSystemConfigurationIfReady()
+                        softwareCatalog = catalog,
+                    )
+                    workflow.copy(main = if (workflow.importStage.isAtlasImportInProgress) {
+                        main
+                    } else {
+                        main.openSystemConfigurationIfReady()
+                    })
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -86,42 +86,78 @@ internal class ImportViewModel(
         }
     }
 
-    fun importAtlasData(){
-        updateImportState { it.copy(fileError = null) }
-        scope.launch {
-            try {
-                var fileBinary: ByteArray? = null
-                if (state.value.importStage.isProvidedAtlasDateSelected) {
-                    fileBinary = Res.readBytes(PROVIDED_ATLAS_DATA_PATH)
-                } else if (state.value.importStage.filePath.isNotBlank()) {
-                    val file = File(state.value.importStage.filePath)
-                    if (file.exists()) {
-                        fileBinary = withContext(Dispatchers.IO) {
-                            file.readBytes()
-                        }
-                    } else {
-                        val error = getString(Res.string.file_not_found_error, state.value.importStage.filePath)
-                        updateImportState { it.copy(fileError = error) }
-                        logToUiConsole("Error: $error")
-                    }
-                }
+    fun importAtlasData() {
+        val previous = state.getAndUpdate { workflow ->
+            if (workflow.importStage.isAtlasImportInProgress) workflow
+            else workflow.copy(importStage = workflow.importStage.copy(isAtlasImportInProgress = true, fileError = null))
+        }.importStage
+        if (previous.isAtlasImportInProgress) return
 
-                if (fileBinary != null) {
-                    val fileContent = fileBinary.decodeToString()
-                    if (fileContent.isNotBlank()) {
-                        mainRepository.importMitreAtlasData(fileContent)
-                        clearVulnerabilityToTechniquesMapping()
-                    } else {
-                        val error = getString(Res.string.file_blank_error, state.value.importStage.filePath)
-                        updateImportState { it.copy(fileError = error) }
-                        logToUiConsole("Error: $error")
-                    }
+        scope.launch {
+            var completedManualMode: Boolean? = null
+            try {
+                val fileContent = readAtlasData(previous) ?: return@launch
+                updateImportState { it.copy(isCheckingModelConnections = true) }
+                val isInManualMode = try {
+                    !neuralNetwork.checkModelConnections()
+                } finally {
+                    updateImportState { it.copy(isCheckingModelConnections = false) }
                 }
+                if (isInManualMode && !confirmManualMode()) return@launch
+                mainRepository.importMitreAtlasData(fileContent)
+                clearVulnerabilityToTechniquesMapping()
+                completedManualMode = isInManualMode
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val error = getString(Res.string.unexpected_error, e.localizedMessage ?: "")
+                val error = getString(Res.string.unexpected_error, e.localizedMessage.orEmpty())
                 updateImportState { it.copy(fileError = error) }
-                e.printStackTrace()
+            } finally {
+                state.update { workflow ->
+                    val main = completedManualMode?.let {
+                        workflow.main.copy(isAtlasImported = true, isInManualMode = it).openSystemConfigurationIfReady()
+                    } ?: workflow.main
+                    workflow.copy(
+                        main = main,
+                        importStage = workflow.importStage.copy(isAtlasImportInProgress = false),
+                    )
+                }
             }
+        }
+    }
+
+    private suspend fun readAtlasData(source: ImportViewState): String? {
+        val bytes = if (source.isProvidedAtlasDateSelected) {
+            Res.readBytes(PROVIDED_ATLAS_DATA_PATH)
+        } else {
+            if (source.filePath.isBlank()) return null
+            val file = File(source.filePath)
+            if (!file.exists()) {
+                reportAtlasError(getString(Res.string.file_not_found_error, source.filePath))
+                return null
+            }
+            withContext(Dispatchers.IO) { file.readBytes() }
+        }
+        val content = bytes.decodeToString()
+        if (content.isNotBlank()) return content
+        reportAtlasError(getString(Res.string.file_blank_error, source.filePath))
+        return null
+    }
+
+    private fun reportAtlasError(error: String) {
+        updateImportState { it.copy(fileError = error) }
+        logToUiConsole("Error: $error")
+    }
+
+    private suspend fun confirmManualMode(): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        manualModeConfirmation = answer
+        updateImportState { it.copy(needsManualModeConfirmation = true) }
+        return try {
+            answer.await()
+        } finally {
+            manualModeConfirmation = null
+            updateImportState { it.copy(needsManualModeConfirmation = false) }
         }
     }
 

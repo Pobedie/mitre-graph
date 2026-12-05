@@ -3,6 +3,7 @@ package com.pobedie.attackgraph.ui
 import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.host_name_format
 import com.pobedie.attackgraph.core.AttackVectorService
+import com.pobedie.attackgraph.core.LlmSettingsStore
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.PathfinderService
 import com.pobedie.attackgraph.core.entity.Host
@@ -67,16 +68,19 @@ class MainViewModel private constructor(
         }
     }
 
-    private val mutableState = MutableStateFlow(WorkflowState())
+    private val llmSettingsStore = LlmSettingsStore(mainRepository.settingsDatabase)
+    private val mutableState = MutableStateFlow(
+        WorkflowState(neuralNetwork = NeuralNetworkState(llmSettings = llmSettingsStore.load()))
+    )
     internal val state = mutableState.asStateFlow()
 
-    internal val neuralNetwork = NeuralNetworkModel(scope, mainRepository, dmService, mutableState)
+    internal val neuralNetwork = NeuralNetworkModel(scope, mainRepository, dmService, mutableState, llmSettingsStore)
     internal val hosts = HostModel(scope, mutableState)
     private val graph = GraphModel(mutableState)
     internal val mitigations = MitigationModel(scope, mainRepository, mutableState)
 
     internal val review = FoundVulnerabilitiesViewModel(scope, mainRepository, neuralNetwork, mutableState)
-    internal val importStage = ImportViewModel(scope, mainRepository, mutableState, review::clear, ::logToUiConsole)
+    internal val importStage = ImportViewModel(scope, mainRepository, neuralNetwork, mutableState, review::clear, ::logToUiConsole)
     internal val systemConfiguration = SystemConfigurationViewModel(mutableState)
     internal val techniqueSelection = TechniqueSelectionViewModel(
         scope, mainRepository, mutableState, mitigations, ::clearConsole,
@@ -104,7 +108,6 @@ class MainViewModel private constructor(
                 )
             }
         }
-        importStage.observeImportState()
         state.onEach {
             mutableState.updateMain { current ->
                 current.withResolvedGraphState(current.getResolvedTargetTechniques())

@@ -32,7 +32,7 @@ internal class FoundVulnerabilitiesViewModel(
         val current = snapshot.main
         val settings = snapshot.neuralNetwork
         if (snapshot.review.isVulnerabilityReviewInProgress || !settings.isVulnerabilityReviewConfigured ||
-            current.stage != Stage.FoundVulnerabilities ||
+            current.isInManualMode || current.stage != Stage.FoundVulnerabilities ||
             endpoint != decisionApiEndpoint(settings.dmUrl, "systemone")
         ) return
 

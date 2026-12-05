@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import attackgraph.shared.generated.resources.dm_model_hint
 import attackgraph.shared.generated.resources.dm_model_warning
@@ -43,16 +44,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import com.pobedie.attackgraph.ui.theme.*
 import androidx.compose.ui.unit.dp
 import attackgraph.shared.generated.resources.Res
-import attackgraph.shared.generated.resources.connect_button
 import attackgraph.shared.generated.resources.connecting_status
 import attackgraph.shared.generated.resources.connection_failed
 import attackgraph.shared.generated.resources.connection_success
 import attackgraph.shared.generated.resources.ic_floder
 import attackgraph.shared.generated.resources.import_button
 import attackgraph.shared.generated.resources.import_from_file_title
+import attackgraph.shared.generated.resources.llm_model_size_hint
+import attackgraph.shared.generated.resources.llm_model_warning
+import attackgraph.shared.generated.resources.llm_models_load_error
+import attackgraph.shared.generated.resources.llm_settings_title
+import attackgraph.shared.generated.resources.llm_use_dm_connection
 import attackgraph.shared.generated.resources.dm_api_key_label
 import attackgraph.shared.generated.resources.dm_model_label
 import attackgraph.shared.generated.resources.dm_settings_title
@@ -67,6 +73,7 @@ import attackgraph.shared.generated.resources.fstek_xml_loading
 import attackgraph.shared.generated.resources.system_configuration_import_required
 import attackgraph.shared.generated.resources.use_included_data_checkbox
 import com.pobedie.attackgraph.ui.Language
+import com.pobedie.attackgraph.ui.LlmModelList
 import com.pobedie.attackgraph.ui.DmConnectionStatus
 import com.pobedie.attackgraph.ui.ImportViewState
 import com.pobedie.attackgraph.ui.MainViewState
@@ -104,7 +111,7 @@ internal fun ImportStage(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(bottom = 16.dp)
+                .padding(top = 16.dp, bottom = 80.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(DialogBackground)
                 .widthIn(max = 600.dp)
@@ -204,93 +211,16 @@ internal fun ImportStage(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-                text = stringResource(Res.string.dm_settings_title),
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            DmSettingsField(
-                label = stringResource(Res.string.dm_url_label),
-                value = settings.dmUrl,
-                onValueChange = { neuralNetwork.updateDmUrl(it) },
+            DmSettingsSection(settings, neuralNetwork)
+            Spacer(modifier = Modifier.height(16.dp))
+            LlmSettingsSection(settings, neuralNetwork)
+            Spacer(modifier = Modifier.height(16.dp))
+            DmAdvancedSettings(
+                targetBatchSize = settings.dmTargetBatchSize,
+                onTargetBatchSizeChange = neuralNetwork::updateDmTargetBatchSize,
+                onValueChangeFinished = neuralNetwork::saveDmSettings,
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
             )
-
-            DmSettingsField(
-                label = stringResource(Res.string.dm_api_key_label),
-                value = settings.dmApiKey,
-                isApiField = true,
-                onValueChange = { neuralNetwork.updateDmApiKey(it) },
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
-            )
-
-            Text(
-                text = stringResource(Res.string.dm_model_warning),
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = WarningColor
-            )
-            DmModelSelectionField(
-                label = stringResource(Res.string.dm_model_label),
-                value = settings.dmModel,
-                options = settings.availableDmModels,
-                isLoading = settings.isDmModelsLoading,
-                onValueChange = { neuralNetwork.updateDmModel(it) },
-                onExpanded = {neuralNetwork.fetchDmModels()},
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
-            )
-
-            Column(modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)) {
-                Text(
-                    stringResource(Res.string.dm_model_hint),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                DmConfidenceSlider(
-                    value = settings.dmConfidenceThreshold,
-                    onValueChange = { neuralNetwork.updateDmConfidenceThreshold(it) },
-                    onValueChangeFinished = { neuralNetwork.saveDmSettings() },
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-                DmAdvancedSettings(
-                    targetBatchSize = settings.dmTargetBatchSize,
-                    onTargetBatchSizeChange = { neuralNetwork.updateDmTargetBatchSize(it) },
-                    onValueChangeFinished = { neuralNetwork.saveDmSettings() },
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val statusText = when (settings.dmConnectionStatus) {
-                    DmConnectionStatus.None -> ""
-                    DmConnectionStatus.Connecting -> stringResource(Res.string.connecting_status)
-                    DmConnectionStatus.Connected -> stringResource(Res.string.connection_success)
-                    DmConnectionStatus.Failed -> stringResource(Res.string.connection_failed)
-                }
-                val statusColor = when (settings.dmConnectionStatus) {
-                    DmConnectionStatus.Connected -> StatusSuccess
-                    DmConnectionStatus.Failed -> ErrorColor
-                    else -> PrimaryTextColor
-                }
-                Text(
-                    text = statusText,
-                    color = statusColor,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Button(
-                    onClick = { neuralNetwork.checkDmConnection() },
-                    enabled = settings.dmUrl.isNotBlank() && settings.dmModel.isNotBlank() && settings.dmConnectionStatus != DmConnectionStatus.Connecting
-                ) {
-                    Text(stringResource(Res.string.connect_button))
-                }
-            }
         }
 
         // Language selector
@@ -364,12 +294,164 @@ internal fun ImportStage(
             val isImportAvailable = (state.filePath.isNotBlank() || state.isProvidedAtlasDateSelected)
             Button(
                 onClick = { viewModel.importAtlasData() },
-                enabled = isImportAvailable
+                enabled = isImportAvailable && !state.isAtlasImportInProgress
             ) {
-                Text(stringResource(Res.string.import_button))
+                if (state.isCheckingModelConnections) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(Res.string.connecting_status))
+                } else {
+                    Text(stringResource(Res.string.import_button))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun DmSettingsSection(settings: NeuralNetworkState, neuralNetwork: NeuralNetworkModel) {
+    val fieldModifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
+
+    Text(
+        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
+        text = stringResource(Res.string.dm_settings_title),
+        style = MaterialTheme.typography.titleLarge
+    )
+
+    ModelConnectionField(
+        label = stringResource(Res.string.dm_url_label),
+        value = settings.dmUrl,
+        onValueChange = neuralNetwork::updateDmUrl,
+        modifier = fieldModifier
+    )
+
+    ModelConnectionField(
+        label = stringResource(Res.string.dm_api_key_label),
+        value = settings.dmApiKey,
+        isApiField = true,
+        onValueChange = neuralNetwork::updateDmApiKey,
+        modifier = fieldModifier
+    )
+
+    Text(
+        text = stringResource(Res.string.dm_model_warning),
+        modifier = fieldModifier,
+        style = MaterialTheme.typography.bodyMedium,
+        color = WarningColor
+    )
+    ModelSelectionField(
+        label = stringResource(Res.string.dm_model_label),
+        value = settings.dmModel,
+        options = settings.availableDmModels,
+        isLoading = settings.isDmModelsLoading,
+        onValueChange = neuralNetwork::updateDmModel,
+        onExpanded = neuralNetwork::fetchDmModels,
+        modifier = fieldModifier
+    )
+
+    Column(modifier = fieldModifier) {
+        Text(
+            stringResource(Res.string.dm_model_hint),
+            style = MaterialTheme.typography.bodySmall
+        )
+        DmConfidenceSlider(
+            value = settings.dmConfidenceThreshold,
+            onValueChange = neuralNetwork::updateDmConfidenceThreshold,
+            onValueChangeFinished = neuralNetwork::saveDmSettings,
+            modifier = Modifier.padding(top = 12.dp)
+        )
+    }
+
+    ModelConnectionStatus(settings.dmConnectionStatus)
+}
+
+@Composable
+private fun LlmSettingsSection(settings: NeuralNetworkState, neuralNetwork: NeuralNetworkModel) {
+    val llm = settings.llmSettings
+    val fieldModifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
+
+    Text(
+        text = stringResource(Res.string.llm_settings_title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = llm.useDecisionModelConnection,
+                role = Role.Checkbox,
+                onValueChange = { checked ->
+                    neuralNetwork.updateLlmSettings { it.copy(useDecisionModelConnection = checked) }
+                }
+            )
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Checkbox(checked = llm.useDecisionModelConnection, onCheckedChange = null)
+        Text(stringResource(Res.string.llm_use_dm_connection))
+    }
+    ModelConnectionField(
+        label = stringResource(Res.string.dm_url_label),
+        value = settings.llmUrl,
+        enabled = !llm.useDecisionModelConnection,
+        onValueChange = { url -> neuralNetwork.updateLlmSettings { it.copy(customUrl = url) } },
+        modifier = fieldModifier
+    )
+    ModelConnectionField(
+        label = stringResource(Res.string.dm_api_key_label),
+        value = settings.llmApiKey,
+        isApiField = true,
+        enabled = !llm.useDecisionModelConnection,
+        onValueChange = { key -> neuralNetwork.updateLlmSettings { it.copy(customApiKey = key) } },
+        modifier = fieldModifier
+    )
+    Text(
+        text = stringResource(Res.string.llm_model_warning),
+        modifier = fieldModifier,
+        style = MaterialTheme.typography.bodyMedium,
+        color = WarningColor,
+    )
+    Text(
+        text = stringResource(Res.string.llm_model_size_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = fieldModifier
+    )
+    ModelSelectionField(
+        label = stringResource(Res.string.dm_model_label),
+        value = llm.model,
+        options = (settings.llmModels as? LlmModelList.Loaded)?.names.orEmpty(),
+        isLoading = settings.llmModels is LlmModelList.Loading,
+        onValueChange = { model -> neuralNetwork.updateLlmSettings { it.copy(model = model) } },
+        onExpanded = neuralNetwork::fetchLlmModels,
+        modifier = fieldModifier
+    )
+    ModelConnectionStatus(settings.llmConnectionStatus)
+    if (settings.llmModels == LlmModelList.Failed) {
+        Text(
+            text = stringResource(Res.string.llm_models_load_error),
+            color = ErrorColor,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = fieldModifier
+        )
+    }
+}
+
+@Composable
+private fun ModelConnectionStatus(status: DmConnectionStatus) {
+    if (status == DmConnectionStatus.None) return
+    val connected = status == DmConnectionStatus.Connected
+    Text(
+        text = stringResource(if (connected) Res.string.connection_success else Res.string.connection_failed),
+        color = if (connected) StatusSuccess else ErrorColor,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
@@ -436,18 +518,20 @@ fun openFilePicker(
 }
 
 @Composable
-private fun DmSettingsField(
+private fun ModelConnectionField(
     label: String,
     value: String,
     isApiField: Boolean = false,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val showText = !isApiField || isFocused
+    val showText = !isApiField || (enabled && isFocused)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        enabled = enabled,
         label = { Text(text = label) },
         modifier = modifier
             .fillMaxWidth()
@@ -471,7 +555,7 @@ private fun DmSettingsField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DmModelSelectionField(
+private fun ModelSelectionField(
     label: String,
     value: String,
     options: List<String>,
