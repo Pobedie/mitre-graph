@@ -199,8 +199,8 @@ private fun MainContent(viewModel: MainViewModel, snapshot: WorkflowState) {
                     onContinue = viewModel::switchToFoundVulnerabilitiesStage,
                 )
                 Stage.FoundVulnerabilities -> FoundVulnerabilities(
-                    viewModel = viewModel.review,
-                    state = snapshot.review,
+                    viewModel = viewModel.vulnerabilityMapping,
+                    state = snapshot.vulnerabilityMapping,
                     main = state,
                     settings = snapshot.neuralNetwork,
                     onContinue = viewModel.techniqueSelection::switchToTechniqueSelectionStage,

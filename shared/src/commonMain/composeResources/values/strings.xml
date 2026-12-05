@@ -17,7 +17,7 @@
     <string name="dm_settings_title">Decision model settings</string>
     <string name="llm_settings_title">LLM settings</string>
     <string name="llm_use_dm_connection">Use the same as for decision model</string>
-    <string name="llm_model_size_hint">The recommended LLM size is 1–4B parameters.</string>
+    <string name="llm_model_size_hint">The recommended LLM size is 2–4B parameters.</string>
     <string name="llm_model_warning">The selected model must be an LLM. Model compatibility is not checked automatically.</string>
     <string name="llm_models_load_error">Could not load models. You can enter a model name manually.</string>
     <string name="dm_url_label">URL</string>
@@ -95,6 +95,7 @@
     <string name="maturity_realized">Realized</string>
     <string name="maturity_unknown">Unknown</string>
     <string name="dm_confidence_threshold">Minimum model confidence: %1$d% (inclusive)</string>
+    <string name="dm_confidence_threshold_hint">Sets the decision model confidence threshold for showing suggested attack techniques for each vulnerability.</string>
     <string name="dm_model_hint">Enter a model ID manually or choose from the dropdown.</string>
     <string name="dm_model_warning">The selected model must be a decision model . Model compatibility is not checked automatically.</string>
     <string name="dm_error_title">DM request failed</string>
@@ -103,7 +104,7 @@
     <string name="dm_error_retry">Retry</string>
     <string name="dm_error_cancel">Cancel</string>
     <string name="dm_advanced_settings">Advanced settings</string>
-    <string name="dm_target_batch_size">Technique review batch size: %1$d</string>
+    <string name="dm_target_batch_size">Technique mapping batch size: %1$d</string>
     <string name="dm_target_batch_size_hint">Maximum number of ATLAS techniques sent in one request for each vulnerability.</string>
     <string name="system_configuration_title">System configuration</string>
     <string name="system_configuration_hint">Assign software to hosts</string>
@@ -148,10 +149,11 @@
     <string name="vulnerability_suggested_techniques_title">Suggested ATLAS matches</string>
     <string name="vulnerability_suggested_techniques_empty">No suggestions above the configured confidence threshold.</string>
     <string name="vulnerability_suggested_technique">%1$s · %2$s (confidence %3$s)</string>
-    <string name="vulnerability_review_button">Review with the decision model</string>
-    <string name="vulnerability_review_in_progress">Reviewing vulnerabilities…</string>
-    <string name="vulnerability_review_failed">Could not review vulnerabilities. Try again.</string>
-    <string name="vulnerability_review_configure">Set the endpoint and model during import to start the review.</string>
-    <string name="vulnerability_review_confirm">Send FSTEC vulnerability records and ATLAS technique descriptions to %1$s for classification?</string>
-    <string name="vulnerability_review_start">Start review</string>
+    <string name="vulnerability_mapping_button">Map vulnerabilities to attack techniques</string>
+    <string name="vulnerability_mapping_in_progress">Mapping vulnerabilities</string>
+    <string name="vulnerability_mapping_preparing_keywords">Generating keywords</string>
+    <string name="vulnerability_mapping_failed">Could not map vulnerabilities to attack techniques. Try again.</string>
+    <string name="vulnerability_mapping_configure">Configure both models during import to start mapping.</string>
+    <string name="vulnerability_mapping_confirm">This process may take up to 10 minutes. It will be faster on subsequent runs if the vulnerability and technique content stays the same, and you use the same LLM model.</string>
+    <string name="vulnerability_mapping_start">Start mapping</string>
 </resources>

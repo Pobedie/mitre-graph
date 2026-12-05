@@ -2,7 +2,7 @@ package com.pobedie.attackgraph.ui
 
 import com.pobedie.attackgraph.core.LlmSettingsStore
 import com.pobedie.attackgraph.core.MainRepository
-import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
+import com.pobedie.attackgraph.core.entity.DEFAULT_DM_CONFIDENCE_THRESHOLD
 import com.pobedie.attackgraph.core.entity.LlmSettings
 import com.pobedie.attackgraph.core.entity.Technique
 import com.pobedie.attackgraph.core.entity.UserSettings
@@ -34,7 +34,7 @@ internal class NeuralNetworkModel(
             dmUrl = saved?.dmUrl ?: "",
             dmApiKey = saved?.dmApiKey ?: "",
             dmModel = saved?.dmModel ?: "",
-            dmConfidenceThreshold = saved?.dmConfidenceThreshold ?: 0.5f,
+            dmConfidenceThreshold = saved?.dmConfidenceThreshold ?: DEFAULT_DM_CONFIDENCE_THRESHOLD,
             dmTargetBatchSize = saved?.dmTargetBatchSize ?: 5,
         )
 
@@ -96,15 +96,19 @@ internal class NeuralNetworkModel(
     suspend fun mapVulnerabilityToTechniques(
         endpoint: String,
         settings: NeuralNetworkState,
-        vulnerabilities: List<FstekAiVulnerability>,
+        vulnerabilityKeywords: Map<String, List<String>>,
         techniques: List<Technique>,
+        techniqueKeywords: Map<String, List<String>>,
+        onProgress: (completed: Long, total: Long) -> Unit,
     ) = dmService.mapVulnerabilityToTechniques(
         endpoint = endpoint,
         apiKey = settings.dmApiKey,
         model = settings.dmModel,
-        fstekRecords = vulnerabilities,
+        vulnerabilityKeywords = vulnerabilityKeywords,
         mitreTechniques = techniques,
+        techniqueKeywords = techniqueKeywords,
         batchSize = settings.dmTargetBatchSize,
+        onProgress = onProgress,
         onError = ::awaitDmRetry,
     )
 
@@ -244,7 +248,7 @@ internal data class NeuralNetworkState(
     val dmUrl: String = "",
     val dmApiKey: String = "",
     val dmModel: String = "",
-    val dmConfidenceThreshold: Float = 0.5f,
+    val dmConfidenceThreshold: Float = DEFAULT_DM_CONFIDENCE_THRESHOLD,
     val dmTargetBatchSize: Int = 5,
     val availableDmModels: List<String> = emptyList(),
     val isDmModelsLoading: Boolean = false,
@@ -254,7 +258,7 @@ internal data class NeuralNetworkState(
     val llmSettings: LlmSettings = LlmSettings(),
     val llmModels: LlmModelList = LlmModelList.Idle,
 ) {
-    val isVulnerabilityReviewConfigured: Boolean
+    val isVulnerabilityMappingConfigured: Boolean
         get() = dmConnectionStatus == DmConnectionStatus.Connected && llmConnectionStatus == DmConnectionStatus.Connected
     val llmUrl: String get() = if (llmSettings.useDecisionModelConnection) dmUrl else llmSettings.customUrl
     val llmApiKey: String get() = if (llmSettings.useDecisionModelConnection) dmApiKey else llmSettings.customApiKey

@@ -79,7 +79,6 @@ import com.pobedie.attackgraph.ui.ImportViewState
 import com.pobedie.attackgraph.ui.MainViewState
 import com.pobedie.attackgraph.ui.NeuralNetworkModel
 import com.pobedie.attackgraph.ui.NeuralNetworkState
-import com.pobedie.attackgraph.ui.components.DmConfidenceSlider
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -216,6 +215,8 @@ internal fun ImportStage(
             LlmSettingsSection(settings, neuralNetwork)
             Spacer(modifier = Modifier.height(16.dp))
             DmAdvancedSettings(
+                confidenceThreshold = settings.dmConfidenceThreshold,
+                onConfidenceThresholdChange = neuralNetwork::updateDmConfidenceThreshold,
                 targetBatchSize = settings.dmTargetBatchSize,
                 onTargetBatchSizeChange = neuralNetwork::updateDmTargetBatchSize,
                 onValueChangeFinished = neuralNetwork::saveDmSettings,
@@ -353,18 +354,11 @@ private fun DmSettingsSection(settings: NeuralNetworkState, neuralNetwork: Neura
         modifier = fieldModifier
     )
 
-    Column(modifier = fieldModifier) {
-        Text(
-            stringResource(Res.string.dm_model_hint),
-            style = MaterialTheme.typography.bodySmall
-        )
-        DmConfidenceSlider(
-            value = settings.dmConfidenceThreshold,
-            onValueChange = neuralNetwork::updateDmConfidenceThreshold,
-            onValueChangeFinished = neuralNetwork::saveDmSettings,
-            modifier = Modifier.padding(top = 12.dp)
-        )
-    }
+    Text(
+        text = stringResource(Res.string.dm_model_hint),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = fieldModifier,
+    )
 
     ModelConnectionStatus(settings.dmConnectionStatus)
 }

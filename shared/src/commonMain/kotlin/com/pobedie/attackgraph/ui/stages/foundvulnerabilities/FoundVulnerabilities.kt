@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.dm_error_cancel
 import attackgraph.shared.generated.resources.found_vulnerabilities_continue
@@ -50,12 +53,13 @@ import attackgraph.shared.generated.resources.vulnerability_cvss_details
 import attackgraph.shared.generated.resources.vulnerability_state_potential
 import attackgraph.shared.generated.resources.vulnerability_state_research
 import attackgraph.shared.generated.resources.vulnerability_state_vendor
-import attackgraph.shared.generated.resources.vulnerability_review_button
-import attackgraph.shared.generated.resources.vulnerability_review_configure
-import attackgraph.shared.generated.resources.vulnerability_review_confirm
-import attackgraph.shared.generated.resources.vulnerability_review_failed
-import attackgraph.shared.generated.resources.vulnerability_review_in_progress
-import attackgraph.shared.generated.resources.vulnerability_review_start
+import attackgraph.shared.generated.resources.vulnerability_mapping_button
+import attackgraph.shared.generated.resources.vulnerability_mapping_configure
+import attackgraph.shared.generated.resources.vulnerability_mapping_confirm
+import attackgraph.shared.generated.resources.vulnerability_mapping_failed
+import attackgraph.shared.generated.resources.vulnerability_mapping_in_progress
+import attackgraph.shared.generated.resources.vulnerability_mapping_preparing_keywords
+import attackgraph.shared.generated.resources.vulnerability_mapping_start
 import attackgraph.shared.generated.resources.vulnerability_suggested_technique
 import attackgraph.shared.generated.resources.vulnerability_suggested_techniques_title
 import attackgraph.shared.generated.resources.vulnerability_suggested_techniques_empty
@@ -72,10 +76,59 @@ import com.pobedie.attackgraph.ui.stages.systemconfiguration.softwareName
 import com.pobedie.attackgraph.ui.FoundVulnerabilitiesViewState
 import com.pobedie.attackgraph.ui.MainViewState
 import com.pobedie.attackgraph.ui.NeuralNetworkState
+import com.pobedie.attackgraph.ui.MappingProgress
 import com.pobedie.attackgraph.ui.theme.HostItemSelectionBackground
 import com.pobedie.attackgraph.ui.theme.PrimaryTextColor
 import com.pobedie.attackgraph.ui.theme.SecondaryTextColor
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun MappingProgressOverlay(state: FoundVulnerabilitiesViewState, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        title = { Text(stringResource(Res.string.vulnerability_mapping_button)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                MappingProgressBar(
+                    label = stringResource(Res.string.vulnerability_mapping_preparing_keywords),
+                    progress = state.keywordProgress,
+                    isIndeterminate = state.keywordProgress == null,
+                )
+                MappingProgressBar(
+                    label = stringResource(Res.string.vulnerability_mapping_in_progress),
+                    progress = state.mappingProgress,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(Res.string.dm_error_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MappingProgressBar(label: String, progress: MappingProgress?, isIndeterminate: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(label)
+            if (progress != null) Text("${progress.completed} / ${progress.total}")
+        }
+        if (isIndeterminate) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            LinearProgressIndicator(
+                progress = { progress?.fraction ?: 0f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
 
 @Composable
 internal fun FoundVulnerabilities(
@@ -92,26 +145,30 @@ internal fun FoundVulnerabilities(
     val hasVulnerabilities = main.hosts.any { host ->
         host.software.any { software -> vulnerabilityIndex.containsKey(software.productKey() to software.variantKey()) }
     }
-    var endpointToConfirm by remember { mutableStateOf<String?>(null) }
-    endpointToConfirm?.let { endpoint ->
+    var endpointsToConfirm by remember { mutableStateOf<Pair<String, String>?>(null) }
+    endpointsToConfirm?.let { (dmEndpoint, llmEndpoint) ->
         AlertDialog(
-            onDismissRequest = { endpointToConfirm = null },
-            title = { Text(stringResource(Res.string.vulnerability_review_button)) },
-            text = { Text(stringResource(Res.string.vulnerability_review_confirm, endpoint)) },
+            onDismissRequest = { endpointsToConfirm = null },
+            title = { Text(stringResource(Res.string.vulnerability_mapping_button)) },
+            text = { Text(stringResource(Res.string.vulnerability_mapping_confirm)) },
             confirmButton = {
                 Button(onClick = {
-                    endpointToConfirm = null
-                    viewModel.mapVulnerabilitiesToTechniques(endpoint)
+                    endpointsToConfirm = null
+                    viewModel.mapVulnerabilitiesToTechniques(dmEndpoint, llmEndpoint)
                 }) {
-                    Text(stringResource(Res.string.vulnerability_review_start))
+                    Text(stringResource(Res.string.vulnerability_mapping_start))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { endpointToConfirm = null }) {
+                TextButton(onClick = { endpointsToConfirm = null }) {
                     Text(stringResource(Res.string.dm_error_cancel))
                 }
             }
         )
+    }
+
+    if (state.isVulnerabilityMappingInProgress) {
+        MappingProgressOverlay(state, onCancel = viewModel::cancelMapping)
     }
 
     Column(
@@ -127,22 +184,22 @@ internal fun FoundVulnerabilities(
 
         if (hasVulnerabilities) {
             Button(
-                onClick = { endpointToConfirm = decisionApiEndpoint(settings.dmUrl, "systemone") },
-                enabled = !main.isInManualMode && settings.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
+                onClick = {
+                    endpointsToConfirm = decisionApiEndpoint(settings.dmUrl, "systemone") to
+                        decisionApiEndpoint(settings.llmUrl, "chat/completions")
+                },
+                enabled = !main.isInManualMode && settings.isVulnerabilityMappingConfigured && !state.isVulnerabilityMappingInProgress
             ) {
-                Text(stringResource(
-                    if (state.isVulnerabilityReviewInProgress) Res.string.vulnerability_review_in_progress
-                    else Res.string.vulnerability_review_button
-                ))
+                Text(stringResource(Res.string.vulnerability_mapping_button))
             }
             if (main.isInManualMode) {
                 Text(stringResource(Res.string.manual_mode_active), color = SecondaryTextColor)
-            } else if (!settings.isVulnerabilityReviewConfigured) {
-                Text(stringResource(Res.string.vulnerability_review_configure), color = SecondaryTextColor)
+            } else if (!settings.isVulnerabilityMappingConfigured) {
+                Text(stringResource(Res.string.vulnerability_mapping_configure), color = SecondaryTextColor)
             }
-            if (state.vulnerabilityReviewFailed) {
+            if (state.vulnerabilityMappingFailed) {
                 Text(
-                    stringResource(Res.string.vulnerability_review_failed),
+                    stringResource(Res.string.vulnerability_mapping_failed),
                     color = MaterialTheme.colorScheme.error
                 )
             }

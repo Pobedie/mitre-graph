@@ -22,9 +22,18 @@ internal data class ImportViewState(
 
 internal data class FoundVulnerabilitiesViewState(
     val vulnerabilityTechniqueSuggestions: Map<String, List<VulnerabilityTechniqueSuggestion>> = emptyMap(),
-    val isVulnerabilityReviewInProgress: Boolean = false,
-    val vulnerabilityReviewFailed: Boolean = false,
+    val appliedTechniqueIdsByHost: Map<String, Set<String>> = emptyMap(),
+    val vulnerabilityKeywords: Map<String, List<String>> = emptyMap(),
+    val techniqueKeywords: Map<String, List<String>> = emptyMap(),
+    val keywordProgress: MappingProgress? = null,
+    val mappingProgress: MappingProgress? = null,
+    val isVulnerabilityMappingInProgress: Boolean = false,
+    val vulnerabilityMappingFailed: Boolean = false,
 )
+
+internal data class MappingProgress(val completed: Long, val total: Long) {
+    val fraction: Float get() = completed.toFloat() / total
+}
 
 internal data class TechniqueSelectionViewState(
     val isTargetSelectionInProgress: Boolean = false,

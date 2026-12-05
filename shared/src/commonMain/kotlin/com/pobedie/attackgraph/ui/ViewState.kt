@@ -49,7 +49,7 @@ data class MainViewState(
 internal data class WorkflowState(
     val main: MainViewState = MainViewState(),
     val importStage: ImportViewState = ImportViewState(),
-    val review: FoundVulnerabilitiesViewState = FoundVulnerabilitiesViewState(),
+    val vulnerabilityMapping: FoundVulnerabilitiesViewState = FoundVulnerabilitiesViewState(),
     val techniqueSelection: TechniqueSelectionViewState = TechniqueSelectionViewState(),
     val neuralNetwork: NeuralNetworkState = NeuralNetworkState(),
 )

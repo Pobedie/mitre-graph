@@ -17,7 +17,7 @@
     <string name="dm_settings_title">Настройки модели принятия решений</string>
     <string name="llm_settings_title">Настройки LLM</string>
     <string name="llm_use_dm_connection">Использовать настройки подключения модели принятия решений</string>
-    <string name="llm_model_size_hint">Рекомендуемый размер LLM — 1–4 млрд параметров.</string>
+    <string name="llm_model_size_hint">Рекомендуемый размер LLM — 2–4 млрд параметров.</string>
     <string name="llm_model_warning">Выбранная модель должна быть большой языковой моделью (LLM). Совместимость модели не проверяется автоматически.</string>
     <string name="llm_models_load_error">Не удалось загрузить список моделей. Введите название модели вручную.</string>
     <string name="dm_url_label">URL</string>
@@ -95,6 +95,7 @@
     <string name="maturity_realized">Реализована</string>
     <string name="maturity_unknown">Неизвестно</string>
     <string name="dm_confidence_threshold">Минимальная уверенность модели: %1$d% (включительно)</string>
+    <string name="dm_confidence_threshold_hint">Задаёт порог уверенности модели принятия решений для отображения предложенных техник атак по каждой уязвимости.</string>
     <string name="dm_model_hint">Введите ID модели вручную или выберите из списка.</string>
     <string name="dm_model_warning">Выбранная модель должна быть моделью принятия решений (Decision Model). Совместимость модели не проверяется автоматически.</string>
     <string name="dm_error_title">Ошибка запроса к DM</string>
@@ -103,7 +104,7 @@
     <string name="dm_error_retry">Повторить</string>
     <string name="dm_error_cancel">Отмена</string>
     <string name="dm_advanced_settings">Дополнительные настройки</string>
-    <string name="dm_target_batch_size">Размер пакета техник для проверки: %1$d</string>
+    <string name="dm_target_batch_size">Размер пакета техник для сопоставления: %1$d</string>
     <string name="dm_target_batch_size_hint">Максимальное число техник ATLAS в одном запросе для каждой уязвимости.</string>
     <string name="system_configuration_title">Конфигурация системы</string>
     <string name="system_configuration_hint">Назначьте программное обеспечение хостам</string>
@@ -148,10 +149,11 @@
     <string name="vulnerability_suggested_techniques_title">Предполагаемые соответствия ATLAS</string>
     <string name="vulnerability_suggested_techniques_empty">Нет соответствий выше заданного порога уверенности.</string>
     <string name="vulnerability_suggested_technique">%1$s · %2$s (уверенность %3$s)</string>
-    <string name="vulnerability_review_button">Проверить с моделью принятия решений</string>
-    <string name="vulnerability_review_in_progress">Выполняется проверка уязвимостей…</string>
-    <string name="vulnerability_review_failed">Не удалось проверить уязвимости. Повторите попытку.</string>
-    <string name="vulnerability_review_configure">Укажите адрес и модель на этапе импорта, чтобы запустить проверку.</string>
-    <string name="vulnerability_review_confirm">Отправить записи об уязвимостях ФСТЭК и описания техник ATLAS на %1$s для классификации?</string>
-    <string name="vulnerability_review_start">Начать проверку</string>
+    <string name="vulnerability_mapping_button">Сопоставить уязвимости с техниками атак</string>
+    <string name="vulnerability_mapping_in_progress">Сопоставление уязвимостей</string>
+    <string name="vulnerability_mapping_preparing_keywords">Генерация ключевых слов</string>
+    <string name="vulnerability_mapping_failed">Не удалось сопоставить уязвимости с техниками атак. Повторите попытку.</string>
+    <string name="vulnerability_mapping_configure">Настройте обе модели на этапе импорта, чтобы начать сопоставление.</string>
+    <string name="vulnerability_mapping_confirm">Этот процесс может занять до 10 минут. При повторном запуске — меньше, при условии, что контент уязвимостей/техник не изменился и используется та же LLM-модель.</string>
+    <string name="vulnerability_mapping_start">Начать сопоставление</string>
 </resources>

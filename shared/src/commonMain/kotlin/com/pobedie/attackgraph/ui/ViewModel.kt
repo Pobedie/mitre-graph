@@ -8,6 +8,7 @@ import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.PathfinderService
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.network.DmService
+import com.pobedie.attackgraph.network.LlmService
 import com.pobedie.attackgraph.ui.stages.firewallmapping.FirewallMappingViewModel
 import com.pobedie.attackgraph.ui.stages.foundvulnerabilities.FoundVulnerabilitiesViewModel
 import com.pobedie.attackgraph.ui.stages.graph.building.GraphBuildingViewModel
@@ -37,6 +38,7 @@ class MainViewModel private constructor(
     attackVectorService: AttackVectorService,
     pathfinderService: PathfinderService,
     dmService: DmService,
+    llmService: LlmService,
 ) {
     companion object {
         fun create(
@@ -63,7 +65,8 @@ class MainViewModel private constructor(
                 mainRepository = mainRepository,
                 attackVectorService = AttackVectorService(),
                 pathfinderService = PathfinderService(),
-                dmService = DmService(httpClient)
+                dmService = DmService(httpClient),
+                llmService = LlmService(httpClient),
             )
         }
     }
@@ -79,8 +82,8 @@ class MainViewModel private constructor(
     private val graph = GraphModel(mutableState)
     internal val mitigations = MitigationModel(scope, mainRepository, mutableState)
 
-    internal val review = FoundVulnerabilitiesViewModel(scope, mainRepository, neuralNetwork, mutableState)
-    internal val importStage = ImportViewModel(scope, mainRepository, neuralNetwork, mutableState, review::clear, ::logToUiConsole)
+    internal val vulnerabilityMapping = FoundVulnerabilitiesViewModel(scope, mainRepository, neuralNetwork, llmService, mutableState)
+    internal val importStage = ImportViewModel(scope, mainRepository, neuralNetwork, mutableState, vulnerabilityMapping::clear, ::logToUiConsole)
     internal val systemConfiguration = SystemConfigurationViewModel(mutableState)
     internal val techniqueSelection = TechniqueSelectionViewModel(
         scope, mainRepository, mutableState, mitigations, ::clearConsole,

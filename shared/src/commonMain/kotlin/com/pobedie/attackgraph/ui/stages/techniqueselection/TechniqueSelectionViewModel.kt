@@ -1,6 +1,9 @@
 package com.pobedie.attackgraph.ui.stages.techniqueselection
 
 import com.pobedie.attackgraph.core.MainRepository
+import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
+import com.pobedie.attackgraph.core.entity.productKey
+import com.pobedie.attackgraph.core.entity.variantKey
 import com.pobedie.attackgraph.ui.MainViewState
 import com.pobedie.attackgraph.ui.MitigationModel
 import com.pobedie.attackgraph.ui.RootNodeGoal
@@ -26,15 +29,47 @@ internal class TechniqueSelectionViewModel(
         clearConsole()
         scope.launch {
             val (techniques, tactics) = mainRepository.getTacticsWithTechniques()
-            state.updateMain {
-                it.copy(
+            state.update { snapshot ->
+                val next = snapshot.applyMappedTechniques(techniques.map { it.id }.toSet())
+                next.copy(main = next.main.copy(
                     stage = Stage.TechniqueSelection,
                     techniques = techniques,
-                    tactics = tactics
-                )
+                    tactics = tactics,
+                ))
             }
             mitigations.fetchMitigations()
         }
+    }
+
+    private fun WorkflowState.applyMappedTechniques(availableTechniqueIds: Set<String>): WorkflowState {
+        val suggestions = vulnerabilityMapping.vulnerabilityTechniqueSuggestions
+        if (main.isInManualMode || suggestions.isEmpty()) return this
+
+        val threshold = neuralNetwork.dmConfidenceThreshold
+        val vulnerabilityIndex = indexSoftwareVulnerabilities(main.importedVulnerabilities)
+        val appliedByHost = vulnerabilityMapping.appliedTechniqueIdsByHost.toMutableMap()
+        val updatedHosts = main.hosts.map { host ->
+            val mappedIds = host.software.asSequence()
+                .flatMap { vulnerabilityIndex[it.productKey() to it.variantKey()].orEmpty() }
+                .distinctBy { it.identifier }
+                .flatMap { suggestions[it.identifier].orEmpty() }
+                .filter { it.confidence > threshold && it.techniqueId in availableTechniqueIds }
+                .map { it.techniqueId }
+                .toSet()
+            val previouslyApplied = appliedByHost[host.id].orEmpty()
+            val newIds = mappedIds - previouslyApplied
+            if (newIds.isEmpty()) {
+                host
+            } else {
+                // Remember preselected IDs so revisiting the stage respects manual deselection.
+                appliedByHost[host.id] = previouslyApplied + newIds
+                host.copy(techniquesIds = (host.techniquesIds + newIds).distinct())
+            }
+        }
+        return copy(
+            main = main.copy(hosts = updatedHosts),
+            vulnerabilityMapping = vulnerabilityMapping.copy(appliedTechniqueIdsByHost = appliedByHost),
+        )
     }
 
     fun setTargetGoal(goal: TargetGoal) {

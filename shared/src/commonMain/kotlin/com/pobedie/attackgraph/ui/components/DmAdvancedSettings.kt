@@ -36,7 +36,6 @@ import attackgraph.shared.generated.resources.dm_target_batch_size
 import attackgraph.shared.generated.resources.dm_target_batch_size_hint
 import attackgraph.shared.generated.resources.ic_info
 import attackgraph.shared.generated.resources.info_content_desc
-import com.pobedie.attackgraph.ui.theme.InfoIconColor
 import com.pobedie.attackgraph.ui.theme.InfoIconInvertedColor
 import com.pobedie.attackgraph.ui.theme.TooltipBackgroundColor
 import com.pobedie.attackgraph.ui.theme.TooltipContentColor
@@ -47,7 +46,56 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
+internal fun DmSliderLabel(text: String, hint: String) {
+    val tooltipState = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = text, modifier = Modifier.weight(1f))
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = TooltipAnchorPosition.Above,
+            ),
+            tooltip = {
+                PlainTooltip(
+                    maxWidth = 400.dp,
+                    containerColor = TooltipBackgroundColor,
+                    contentColor = TooltipContentColor,
+                ) {
+                    Text(hint)
+                }
+            },
+            state = tooltipState,
+            focusable = true,
+            onDismissRequest = { tooltipState.dismiss() },
+        ) {
+            IconButton(
+                onClick = {
+                    if (tooltipState.isVisible) {
+                        tooltipState.dismiss()
+                    } else {
+                        scope.launch { tooltipState.show() }
+                    }
+                }
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_info),
+                    contentDescription = stringResource(Res.string.info_content_desc),
+                    modifier = Modifier.size(18.dp),
+                    tint = InfoIconInvertedColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun DmAdvancedSettings(
+    confidenceThreshold: Float,
+    onConfidenceThresholdChange: (Float) -> Unit,
     targetBatchSize: Int,
     onTargetBatchSizeChange: (Int) -> Unit,
     onValueChangeFinished: () -> Unit,
@@ -74,52 +122,16 @@ fun DmAdvancedSettings(
 
         AnimatedVisibility(visible = expanded) {
             Column {
-                val tooltipState = rememberTooltipState(isPersistent = true)
-                val scope = rememberCoroutineScope()
+                DmConfidenceSlider(
+                    value = confidenceThreshold,
+                    onValueChange = onConfidenceThresholdChange,
+                    onValueChangeFinished = onValueChangeFinished,
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(Res.string.dm_target_batch_size, targetBatchSize),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = TooltipAnchorPosition.Above
-                        ),
-                        tooltip = {
-                            PlainTooltip(
-                                maxWidth = 400.dp,
-                                containerColor = TooltipBackgroundColor,
-                                contentColor = TooltipContentColor
-                            ) {
-                                Text(stringResource(Res.string.dm_target_batch_size_hint))
-                            }
-                        },
-                        state = tooltipState,
-                        focusable = true,
-                        onDismissRequest = { tooltipState.dismiss() }
-                    ) {
-                        IconButton(
-                            onClick = {
-                                if (tooltipState.isVisible) {
-                                    tooltipState.dismiss()
-                                } else {
-                                    scope.launch { tooltipState.show() }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(Res.drawable.ic_info),
-                                contentDescription = stringResource(Res.string.info_content_desc),
-                                modifier = Modifier.size(18.dp),
-                                tint = InfoIconInvertedColor
-                            )
-                        }
-                    }
-                }
+                DmSliderLabel(
+                    text = stringResource(Res.string.dm_target_batch_size, targetBatchSize),
+                    hint = stringResource(Res.string.dm_target_batch_size_hint),
+                )
 
                 Slider(
                     value = targetBatchSize.toFloat(),
