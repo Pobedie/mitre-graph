@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.foundvulnerabilities
 
 import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.background
@@ -67,20 +67,28 @@ import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
 import com.pobedie.attackgraph.core.entity.productKey
 import com.pobedie.attackgraph.core.entity.variantKey
 import com.pobedie.attackgraph.network.decisionApiEndpoint
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.stages.systemconfiguration.softwareName
+import com.pobedie.attackgraph.ui.FoundVulnerabilitiesViewState
+import com.pobedie.attackgraph.ui.MainViewState
+import com.pobedie.attackgraph.ui.NeuralNetworkState
 import com.pobedie.attackgraph.ui.theme.HostItemSelectionBackground
 import com.pobedie.attackgraph.ui.theme.PrimaryTextColor
 import com.pobedie.attackgraph.ui.theme.SecondaryTextColor
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
-    val vulnerabilityIndex = remember(state.importedVulnerabilities) {
-        indexSoftwareVulnerabilities(state.importedVulnerabilities)
+internal fun FoundVulnerabilities(
+    viewModel: FoundVulnerabilitiesViewModel,
+    state: FoundVulnerabilitiesViewState,
+    main: MainViewState,
+    settings: NeuralNetworkState,
+    onContinue: () -> Unit,
+) {
+    val vulnerabilityIndex = remember(main.importedVulnerabilities) {
+        indexSoftwareVulnerabilities(main.importedVulnerabilities)
     }
     val hostScroll = rememberLazyListState()
-    val hasVulnerabilities = state.hosts.any { host ->
+    val hasVulnerabilities = main.hosts.any { host ->
         host.software.any { software -> vulnerabilityIndex.containsKey(software.productKey() to software.variantKey()) }
     }
     var endpointToConfirm by remember { mutableStateOf<String?>(null) }
@@ -118,15 +126,15 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
 
         if (hasVulnerabilities) {
             Button(
-                onClick = { endpointToConfirm = decisionApiEndpoint(state.dmUrl, "systemone") },
-                enabled = state.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
+                onClick = { endpointToConfirm = decisionApiEndpoint(settings.dmUrl, "systemone") },
+                enabled = settings.isVulnerabilityReviewConfigured && !state.isVulnerabilityReviewInProgress
             ) {
                 Text(stringResource(
                     if (state.isVulnerabilityReviewInProgress) Res.string.vulnerability_review_in_progress
                     else Res.string.vulnerability_review_button
                 ))
             }
-            if (!state.isVulnerabilityReviewConfigured) {
+            if (!settings.isVulnerabilityReviewConfigured) {
                 Text(stringResource(Res.string.vulnerability_review_configure), color = SecondaryTextColor)
             }
             if (state.vulnerabilityReviewFailed) {
@@ -142,10 +150,10 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
             state = hostScroll,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (state.hosts.isEmpty()) {
+            if (main.hosts.isEmpty()) {
                 item { Text(stringResource(Res.string.found_vulnerabilities_no_hosts), color = SecondaryTextColor) }
             }
-            items(state.hosts, key = { it.id }) { host ->
+            items(main.hosts, key = { it.id }) { host ->
                 Column(
                     modifier = Modifier.width(340.dp).fillMaxHeight()
                         .clip(RoundedCornerShape(12.dp))
@@ -205,7 +213,7 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
                                     VulnerabilityDetails(
                                         vulnerability = vulnerability,
                                         suggestions = state.vulnerabilityTechniqueSuggestions[vulnerability.identifier],
-                                        confidenceThreshold = state.dmConfidenceThreshold
+                                        confidenceThreshold = settings.dmConfidenceThreshold
                                     )
                                 }
                             }
@@ -221,8 +229,8 @@ fun FoundVulnerabilities(viewModel: ViewModel, state: ViewState) {
             )
         }
         Button(
-            onClick = viewModel::switchToTechniqueSelectionStage,
-            enabled = state.isTechniqueSelectionStageAvailable && state.hosts.isNotEmpty(),
+            onClick = onContinue,
+            enabled = main.isTechniqueSelectionStageAvailable && main.hosts.isNotEmpty(),
             modifier = Modifier.align(Alignment.End)
         ) {
             Text(stringResource(Res.string.found_vulnerabilities_continue))

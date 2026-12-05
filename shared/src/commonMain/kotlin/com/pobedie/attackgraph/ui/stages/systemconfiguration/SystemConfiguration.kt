@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.systemconfiguration
 
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
@@ -81,8 +81,8 @@ import com.pobedie.attackgraph.core.entity.VulnerableSoftware
 import com.pobedie.attackgraph.core.entity.operatingSystems
 import com.pobedie.attackgraph.core.entity.productKey
 import com.pobedie.attackgraph.core.entity.variantKey
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.HostModel
+import com.pobedie.attackgraph.ui.SystemConfigurationViewState
 import com.pobedie.attackgraph.ui.components.HostCard
 import com.pobedie.attackgraph.ui.components.HostPanel
 import com.pobedie.attackgraph.ui.theme.DeleteIconColor
@@ -93,7 +93,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun SystemConfiguration(viewModel: ViewModel, state: ViewState) {
+internal fun SystemConfiguration(
+    viewModel: SystemConfigurationViewModel,
+    state: SystemConfigurationViewState,
+    hosts: HostModel,
+    onContinue: () -> Unit,
+) {
     val host = state.hosts.getOrNull(state.currentHostIndex)
     val catalog = state.softwareCatalog
     val catalogScrollState = rememberLazyListState()
@@ -206,7 +211,7 @@ fun SystemConfiguration(viewModel: ViewModel, state: ViewState) {
                 }
             }
             Button(
-                onClick = viewModel::switchToFoundVulnerabilitiesStage,
+                onClick = onContinue,
                 enabled = state.isFoundVulnerabilitiesStageAvailable && host != null,
                 modifier = Modifier.align(Alignment.End)
             ) {
@@ -214,10 +219,17 @@ fun SystemConfiguration(viewModel: ViewModel, state: ViewState) {
             }
         }
 
-        HostPanel(viewModel, state) { currentHost ->
+        HostPanel(
+            hosts = state.hosts,
+            currentHostIndex = state.currentHostIndex,
+            onPreviousHost = hosts::previousHost,
+            onAddHost = hosts::addHost,
+            onNextHost = hosts::nextHost,
+            onDeleteHost = hosts::deleteHost,
+        ) { currentHost ->
             HostCard(
                 name = currentHost.name,
-                onNameChange = { viewModel.updateHostName(currentHost.id, it) },
+                onNameChange = { hosts.updateHostName(currentHost.id, it) },
                 modifier = Modifier.weight(1f)
             ) {
                 if (currentHost.software.isEmpty()) {

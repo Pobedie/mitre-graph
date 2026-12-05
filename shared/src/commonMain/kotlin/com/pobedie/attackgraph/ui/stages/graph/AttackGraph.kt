@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.graph
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -110,8 +110,8 @@ import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.TechniqueMaturity
 import com.pobedie.attackgraph.ui.Stage
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.GraphActions
+import com.pobedie.attackgraph.ui.GraphViewState
 import com.pobedie.attackgraph.ui.components.DeleteButton
 import com.pobedie.attackgraph.ui.components.FloatInputField
 import kotlinx.coroutines.delay
@@ -122,10 +122,12 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun AttackGraph(
-    viewModel: ViewModel,
-    state: ViewState
+internal fun AttackGraph(
+    actions: GraphActions,
+    graphState: GraphViewState,
 ) {
+    val state = graphState.display
+    val stage = graphState.stage
     val tactics = remember(state.nodes) {
         state.nodes.map { it.tactic }.toSet().sortedBy { it.position }
     }
@@ -240,8 +242,8 @@ fun AttackGraph(
                         if (event.type == PointerEventType.Release) {
                             val wasConsumed = event.changes.any { it.isConsumed }
                             if (!wasConsumed) {
-                                viewModel.clearEdgeSelection()
-                                viewModel.clearNodeSelection()
+                                actions.clearEdgeSelection()
+                                actions.clearNodeSelection()
                             }
                         }
                     }
@@ -340,14 +342,14 @@ fun AttackGraph(
                     isSelected = node.id == state.selectedNode,
                     isTarget = state.targetTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
                     isRoot = state.rootTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
-                    isEnabled = state.stage == Stage.AttackVectorsBuilding,
+                    isEnabled = stage == Stage.AttackVectorsBuilding,
                     onClick = {
-                        viewModel.setNodeConnection(node.id)
+                        actions.setNodeConnection(node.id)
                     },
-                    areMitigationsShown = state.stage == Stage.PossibleAttackVectors,
+                    areMitigationsShown = stage == Stage.PossibleAttackVectors,
                     mitigations = state.mitigations.filter { it.targetTechnique == node.techniqueId },
                     onToggleMitigationRelevance = {
-                        viewModel.toggleMitigationRelevance(it)
+                        actions.toggleMitigationRelevance(it)
                     }
                 )
             },
@@ -357,8 +359,8 @@ fun AttackGraph(
                 val (edgeColor, edgeWidth) =
                     when {
                         _edge?.state == EdgeState.Blocked -> Pair(ErrorColor.copy(alpha = 0.5f), 1.dp)
-                        state.stage == Stage.AttackVectorsBuilding ||
-                                state.stage == Stage.EdgeValueCalculation ||
+                        stage == Stage.AttackVectorsBuilding ||
+                                stage == Stage.EdgeValueCalculation ||
                                 _edge == null -> Pair(EdgeDefault, 2.dp)
                         _edge.state == EdgeState.MostOptimal -> Pair(EdgeOptimal, 4.dp)
                         _edge.state == EdgeState.Probable -> Pair(EdgeProbable, 3.dp)
@@ -385,7 +387,7 @@ fun AttackGraph(
                                 if (isDisallowed) {
                                     DeleteButton(
                                         onClick = {
-                                            viewModel.deleteEdge(
+                                            actions.deleteEdge(
                                                 _edge.startNode,
                                                 _edge.endNode
                                             )
@@ -396,23 +398,23 @@ fun AttackGraph(
                                     TechniqueEdge(
                                         probability = _edge.probability,
                                         isSelected = isSelected,
-                                        isEnabled = state.stage == Stage.AttackVectorsBuilding ||
-                                                state.stage == Stage.EdgeValueCalculation,
+                                        isEnabled = stage == Stage.AttackVectorsBuilding ||
+                                                stage == Stage.EdgeValueCalculation,
                                         onClick = {
-                                            viewModel.selectEdge(
+                                            actions.selectEdge(
                                                 _edge.startNode,
                                                 _edge.endNode
                                             )
                                         },
-                                        onDismissed = { viewModel.clearEdgeSelection() },
+                                        onDismissed = { actions.clearEdgeSelection() },
                                         onDelete = {
-                                            viewModel.deleteEdge(
+                                            actions.deleteEdge(
                                                 _edge.startNode,
                                                 _edge.endNode
                                             )
                                         },
                                         onProbabilityChange = {
-                                            viewModel.changeEdgeProbability(
+                                            actions.changeEdgeProbability(
                                                 _edge.startNode,
                                                 _edge.endNode,
                                                 it
@@ -428,7 +430,7 @@ fun AttackGraph(
         )
 
         AnimatedVisibility(
-            visible = state.stage == Stage.AttackVectorsBuilding || state.stage == Stage.EdgeValueCalculation,
+            visible = stage == Stage.AttackVectorsBuilding || stage == Stage.EdgeValueCalculation,
             modifier = Modifier.align(Alignment.BottomStart),
             enter = fadeIn(),
             exit = fadeOut()

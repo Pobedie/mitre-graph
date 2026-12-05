@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.firewallmapping
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
@@ -61,17 +61,16 @@ import com.dk.kuiver.ui.EdgeContentWithLabel
 import com.dk.kuiver.ui.LabelPlacement
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.core.entity.Technique
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.FirewallMappingViewState
 import com.pobedie.attackgraph.ui.components.DeleteButton
 import com.pobedie.attackgraph.ui.theme.*
 import kotlin.collections.mutableSetOf
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun FirewallMapping(
-    viewModel: ViewModel,
-    state: ViewState
+internal fun FirewallMapping(
+    viewModel: FirewallMappingViewModel,
+    state: FirewallMappingViewState,
 ) {
     // Node positions live in kuiver's dp space, pointer/canvas values are px
     val density = LocalDensity.current

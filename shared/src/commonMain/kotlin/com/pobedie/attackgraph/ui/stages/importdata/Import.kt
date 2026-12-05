@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.importdata
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -68,8 +68,10 @@ import attackgraph.shared.generated.resources.system_configuration_import_requir
 import attackgraph.shared.generated.resources.use_included_data_checkbox
 import com.pobedie.attackgraph.ui.Language
 import com.pobedie.attackgraph.ui.DmConnectionStatus
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.ImportViewState
+import com.pobedie.attackgraph.ui.MainViewState
+import com.pobedie.attackgraph.ui.NeuralNetworkModel
+import com.pobedie.attackgraph.ui.NeuralNetworkState
 import com.pobedie.attackgraph.ui.components.DmConfidenceSlider
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
 import kotlinx.coroutines.runBlocking
@@ -89,9 +91,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 
 
 @Composable
-fun ImportStage(
-    viewModel: ViewModel,
-    state: ViewState
+internal fun ImportStage(
+    viewModel: ImportViewModel,
+    state: ImportViewState,
+    main: MainViewState,
+    settings: NeuralNetworkState,
+    neuralNetwork: NeuralNetworkModel,
+    onToggleTheme: () -> Unit,
+    onLanguageChanged: (Language) -> Unit,
 ){
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -155,7 +162,7 @@ fun ImportStage(
                 )
             }
 
-            if (!state.isSystemConfigurationStageAvailable) {
+            if (!main.isSystemConfigurationStageAvailable) {
                 Text(
                     text = stringResource(Res.string.system_configuration_import_required),
                     style = MaterialTheme.typography.bodyMedium,
@@ -180,9 +187,9 @@ fun ImportStage(
                     modifier = Modifier.padding(horizontal = 22.dp)
                 )
             } else {
-                state.importedFstekPath?.let { path ->
+                main.importedFstekPath?.let { path ->
                     Text(
-                        text = stringResource(Res.string.fstek_xml_loaded, File(path).name, state.softwareCatalog.size),
+                        text = stringResource(Res.string.fstek_xml_loaded, File(path).name, main.softwareCatalog.size),
                         modifier = Modifier.padding(horizontal = 22.dp)
                     )
                 }
@@ -205,16 +212,16 @@ fun ImportStage(
 
             DmSettingsField(
                 label = stringResource(Res.string.dm_url_label),
-                value = state.dmUrl,
-                onValueChange = { viewModel.updateDmUrl(it) },
+                value = settings.dmUrl,
+                onValueChange = { neuralNetwork.updateDmUrl(it) },
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
             )
 
             DmSettingsField(
                 label = stringResource(Res.string.dm_api_key_label),
-                value = state.dmApiKey,
+                value = settings.dmApiKey,
                 isApiField = true,
-                onValueChange = { viewModel.updateDmApiKey(it) },
+                onValueChange = { neuralNetwork.updateDmApiKey(it) },
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
             )
 
@@ -226,11 +233,11 @@ fun ImportStage(
             )
             DmModelSelectionField(
                 label = stringResource(Res.string.dm_model_label),
-                value = state.dmModel,
-                options = state.availableDmModels,
-                isLoading = state.isDmModelsLoading,
-                onValueChange = { viewModel.updateDmModel(it) },
-                onExpanded = {viewModel.fetchDmModels()},
+                value = settings.dmModel,
+                options = settings.availableDmModels,
+                isLoading = settings.isDmModelsLoading,
+                onValueChange = { neuralNetwork.updateDmModel(it) },
+                onExpanded = {neuralNetwork.fetchDmModels()},
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
             )
 
@@ -240,15 +247,15 @@ fun ImportStage(
                     style = MaterialTheme.typography.bodySmall
                 )
                 DmConfidenceSlider(
-                    value = state.dmConfidenceThreshold,
-                    onValueChange = { viewModel.updateDmConfidenceThreshold(it) },
-                    onValueChangeFinished = { viewModel.saveDmSettings() },
+                    value = settings.dmConfidenceThreshold,
+                    onValueChange = { neuralNetwork.updateDmConfidenceThreshold(it) },
+                    onValueChangeFinished = { neuralNetwork.saveDmSettings() },
                     modifier = Modifier.padding(top = 12.dp)
                 )
                 DmAdvancedSettings(
-                    targetBatchSize = state.dmTargetBatchSize,
-                    onTargetBatchSizeChange = { viewModel.updateDmTargetBatchSize(it) },
-                    onValueChangeFinished = { viewModel.saveDmSettings() },
+                    targetBatchSize = settings.dmTargetBatchSize,
+                    onTargetBatchSizeChange = { neuralNetwork.updateDmTargetBatchSize(it) },
+                    onValueChangeFinished = { neuralNetwork.saveDmSettings() },
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
@@ -260,13 +267,13 @@ fun ImportStage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val statusText = when (state.dmConnectionStatus) {
+                val statusText = when (settings.dmConnectionStatus) {
                     DmConnectionStatus.None -> ""
                     DmConnectionStatus.Connecting -> stringResource(Res.string.connecting_status)
                     DmConnectionStatus.Connected -> stringResource(Res.string.connection_success)
                     DmConnectionStatus.Failed -> stringResource(Res.string.connection_failed)
                 }
-                val statusColor = when (state.dmConnectionStatus) {
+                val statusColor = when (settings.dmConnectionStatus) {
                     DmConnectionStatus.Connected -> StatusSuccess
                     DmConnectionStatus.Failed -> ErrorColor
                     else -> PrimaryTextColor
@@ -278,8 +285,8 @@ fun ImportStage(
                 )
 
                 Button(
-                    onClick = { viewModel.checkDmConnection() },
-                    enabled = state.dmUrl.isNotBlank() && state.dmModel.isNotBlank() && state.dmConnectionStatus != DmConnectionStatus.Connecting
+                    onClick = { neuralNetwork.checkDmConnection() },
+                    enabled = settings.dmUrl.isNotBlank() && settings.dmModel.isNotBlank() && settings.dmConnectionStatus != DmConnectionStatus.Connecting
                 ) {
                     Text(stringResource(Res.string.connect_button))
                 }
@@ -305,7 +312,7 @@ fun ImportStage(
                     interactionSource = MutableInteractionSource(),
                     colors = ButtonDefaults.buttonColors(containerColor = SecondaryButtonBackground)
                 ) {
-                    val currentLangLabel = when (state.language) {
+                    val currentLangLabel = when (main.language) {
                         Language.English -> "ENGLISH"
                         Language.Russian -> "РУССКИЙ"
                     }
@@ -318,12 +325,12 @@ fun ImportStage(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Button(
-                    onClick = { viewModel.toggleTheme() },
+                    onClick = { onToggleTheme() },
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = SecondaryButtonBackground)
                 ) {
                     Text(
-                        text = if (state.isDarkMode) "DARK" else "LIGHT",
+                        text = if (main.isDarkMode) "DARK" else "LIGHT",
                         color = PrimaryTextColor
                     )
                 }
@@ -347,7 +354,7 @@ fun ImportStage(
                             )
                         },
                         onClick = {
-                            viewModel.changeLanguage(lang)
+                            onLanguageChanged(lang)
                             isMenuExpanded = false
                         }
                     )

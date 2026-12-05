@@ -1,4 +1,4 @@
-package com.pobedie.attackgraph.ui.stages
+package com.pobedie.attackgraph.ui.stages.techniqueselection
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -105,8 +105,9 @@ import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.TechniqueMaturity
 import com.pobedie.attackgraph.ui.TargetGoal
 import com.pobedie.attackgraph.ui.RootNodeGoal
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+import com.pobedie.attackgraph.ui.HostModel
+import com.pobedie.attackgraph.ui.MainViewState
+import com.pobedie.attackgraph.ui.TechniqueSelectionViewState
 import com.pobedie.attackgraph.ui.components.HostCard
 import com.pobedie.attackgraph.ui.components.HostPanel
 import kotlinx.coroutines.launch
@@ -116,9 +117,12 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun TechniqueSelection(
-    viewModel: ViewModel,
-    state: ViewState
+internal fun TechniqueSelection(
+    viewModel: TechniqueSelectionViewModel,
+    state: TechniqueSelectionViewState,
+    main: MainViewState,
+    hosts: HostModel,
+    onBuildGraph: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxSize()
@@ -163,19 +167,19 @@ fun TechniqueSelection(
                     contentPadding = PaddingValues(vertical = 8.dp, horizontal = 30.dp)
                 ) {
                     items(
-                        items = state.tactics,
+                        items = main.tactics,
                         key = { tactic -> tactic.id }
                     ) { tactic ->
                         TacticColumn(
                             modifier = Modifier.padding(horizontal = 4.dp),
                             isTargetSelectionInProgress = state.isTargetSelectionInProgress,
                             tactic = tactic,
-                            allTechniques = state.techniques,
-                            allSelectedTechniques = state.selectedTechniquesIds,
+                            allTechniques = main.techniques,
+                            allSelectedTechniques = main.selectedTechniquesIds,
                             isRootSelectionInProgress = state.isRootSelectionInProgress,
-                            targetTechniques = state.targetTechniques,
-                            rootTechniques = state.rootTechniques,
-                            currentHost = state.hosts[state.currentHostIndex],
+                            targetTechniques = main.targetTechniques,
+                            rootTechniques = main.rootTechniques,
+                            currentHost = main.hosts[main.currentHostIndex],
                             onTechniqueClick = {
                                 if (state.isRootSelectionInProgress) {
                                     viewModel.selectRootTechnique(it)
@@ -228,12 +232,12 @@ fun TechniqueSelection(
                     ) {
                         SelectionOption(
                             text = stringResource(Res.string.automatic_label),
-                            isSelected = state.rootNodeGoal == RootNodeGoal.Automatic,
+                            isSelected = main.rootNodeGoal == RootNodeGoal.Automatic,
                             onClick = { viewModel.setRootNodeGoal(RootNodeGoal.Automatic) }
                         )
                         SelectionOption(
                             text = stringResource(Res.string.manual_label),
-                            isSelected = state.rootNodeGoal == RootNodeGoal.Manual,
+                            isSelected = main.rootNodeGoal == RootNodeGoal.Manual,
                             onClick = { viewModel.setRootNodeGoal(RootNodeGoal.Manual) }
                         )
                     }
@@ -257,12 +261,12 @@ fun TechniqueSelection(
                     ) {
                         SelectionOption(
                             text = stringResource(Res.string.highest_severity_label),
-                            isSelected = state.targetGoal == TargetGoal.HighestSeverity,
+                            isSelected = main.targetGoal == TargetGoal.HighestSeverity,
                             onClick = { viewModel.setTargetGoal(TargetGoal.HighestSeverity) }
                         )
                         SelectionOption(
                             text = stringResource(Res.string.target_technique_label),
-                            isSelected = state.targetGoal == TargetGoal.Specific,
+                            isSelected = main.targetGoal == TargetGoal.Specific,
                             onClick = { viewModel.setTargetGoal(TargetGoal.Specific) }
                         )
                     }
@@ -286,7 +290,7 @@ fun TechniqueSelection(
 
                 Spacer(Modifier.weight(1f))
                 AnimatedVisibility(
-                    visible = state.isAttackVectorMappingStageAvailable,
+                    visible = main.isAttackVectorMappingStageAvailable,
                     enter = fadeIn(),
                     exit = fadeOut()
                 ) {
@@ -299,7 +303,7 @@ fun TechniqueSelection(
                         }
                         Spacer(Modifier.width(20.dp))
                         Button(
-                            onClick = { viewModel.switchToAttackVectorBuildingStage() },
+                            onClick = onBuildGraph,
                         ) {
                             Text(stringResource(Res.string.start_building_vectors_button))
                         }
@@ -308,15 +312,22 @@ fun TechniqueSelection(
             }
         }
 
-        HostPanel(viewModel, state) { host ->
+        HostPanel(
+            hosts = main.hosts,
+            currentHostIndex = main.currentHostIndex,
+            onPreviousHost = hosts::previousHost,
+            onAddHost = hosts::addHost,
+            onNextHost = hosts::nextHost,
+            onDeleteHost = hosts::deleteHost,
+        ) { host ->
             val hostTechniques = host.techniquesIds.mapNotNull { techId ->
-                state.techniques.find { it.id == techId }
+                main.techniques.find { it.id == techId }
             }
             HostItem(
                 name = host.name,
                 techniques = hostTechniques,
-                mitigations = state.mitigations,
-                onNameChange = { viewModel.updateHostName(host.id, it) },
+                mitigations = main.mitigations,
+                onNameChange = { hosts.updateHostName(host.id, it) },
                 onSeverityScoreSet = { techId, score ->
                     viewModel.updateTechniqueSeverityScore(host.id, techId, score)
                 },

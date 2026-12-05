@@ -40,8 +40,7 @@ import attackgraph.shared.generated.resources.next_host_content_desc
 import attackgraph.shared.generated.resources.previous_host_content_desc
 import attackgraph.shared.generated.resources.software_host_name
 import com.pobedie.attackgraph.core.entity.Host
-import com.pobedie.attackgraph.ui.ViewModel
-import com.pobedie.attackgraph.ui.ViewState
+
 import com.pobedie.attackgraph.ui.theme.DeleteIconColor
 import com.pobedie.attackgraph.ui.theme.DisabledContentColor
 import com.pobedie.attackgraph.ui.theme.HostItemSelectionBackground
@@ -51,11 +50,15 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HostPanel(
-    viewModel: ViewModel,
-    state: ViewState,
+    hosts: List<Host>,
+    currentHostIndex: Int,
+    onPreviousHost: () -> Unit,
+    onAddHost: () -> Unit,
+    onNextHost: () -> Unit,
+    onDeleteHost: (String) -> Unit,
     content: @Composable ColumnScope.(Host) -> Unit
 ) {
-    val host = state.hosts.getOrNull(state.currentHostIndex)
+    val host = hosts.getOrNull(currentHostIndex)
     Column(
         modifier = Modifier.widthIn(min = 150.dp, max = 400.dp)
             .background(HostZoneBackground)
@@ -73,23 +76,23 @@ internal fun HostPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            val canGoBack = state.currentHostIndex > 0
-            IconButton(onClick = viewModel::previousHost, enabled = canGoBack) {
+            val canGoBack = currentHostIndex > 0
+            IconButton(onClick = onPreviousHost, enabled = canGoBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = stringResource(Res.string.previous_host_content_desc),
                     tint = if (canGoBack) PrimaryTextColor else DisabledContentColor
                 )
             }
-            val hostNumber = if (host == null) 0 else state.currentHostIndex + 1
+            val hostNumber = if (host == null) 0 else currentHostIndex + 1
             Text(
-                text = "$hostNumber / ${state.hosts.size}",
+                text = "$hostNumber / ${hosts.size}",
                 modifier = Modifier.padding(horizontal = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = PrimaryTextColor
             )
-            if (host == null || state.currentHostIndex == state.hosts.lastIndex) {
-                IconButton(onClick = viewModel::addHost, enabled = host != null) {
+            if (host == null || currentHostIndex == hosts.lastIndex) {
+                IconButton(onClick = onAddHost, enabled = host != null) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(Res.string.add_host_content_desc),
@@ -97,7 +100,7 @@ internal fun HostPanel(
                     )
                 }
             } else {
-                IconButton(onClick = viewModel::nextHost) {
+                IconButton(onClick = onNextHost) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = stringResource(Res.string.next_host_content_desc),
@@ -105,8 +108,8 @@ internal fun HostPanel(
                     )
                 }
             }
-            if (host != null && state.hosts.size > 1) {
-                IconButton(onClick = { viewModel.deleteHost(host.id) }) {
+            if (host != null && hosts.size > 1) {
+                IconButton(onClick = { onDeleteHost(host.id) }) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = stringResource(Res.string.delete_host_content_desc),

@@ -30,7 +30,7 @@ class DmService(private val client: HttpClient) {
         return responseBody.data.map { it.id }
     }
 
-    internal suspend fun reviewVulnerabilityTechniques(
+    internal suspend fun mapVulnerabilityToTechniques(
         endpoint: String,
         apiKey: String?,
         model: String,

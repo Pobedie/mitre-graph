@@ -20,13 +20,14 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pobedie.attackgraph.ui.theme.AttackGraphTheme
 import com.pobedie.attackgraph.ui.theme.MainBackground
 import com.pobedie.attackgraph.ui.theme.StageBarBackground
-import com.pobedie.attackgraph.ui.stages.AttackGraph
-import com.pobedie.attackgraph.ui.stages.FoundVulnerabilities
-import com.pobedie.attackgraph.ui.stages.ImportStage
-import com.pobedie.attackgraph.ui.stages.SystemConfiguration
-import com.pobedie.attackgraph.ui.stages.TechniqueSelection
+import com.pobedie.attackgraph.ui.stages.graph.AttackGraph
+import com.pobedie.attackgraph.ui.stages.foundvulnerabilities.FoundVulnerabilities
+import com.pobedie.attackgraph.ui.stages.importdata.ImportStage
+import com.pobedie.attackgraph.ui.stages.systemconfiguration.SystemConfiguration
+import com.pobedie.attackgraph.ui.stages.techniqueselection.TechniqueSelection
 import com.pobedie.attackgraph.ui.components.DmErrorDialog
 import com.pobedie.attackgraph.ui.components.Console
 import com.pobedie.attackgraph.ui.components.StageArrow
@@ -46,18 +47,23 @@ import attackgraph.shared.generated.resources.select_techniques_button
 import attackgraph.shared.generated.resources.select_techniques_hint
 import attackgraph.shared.generated.resources.system_configuration_hint
 import attackgraph.shared.generated.resources.system_configuration_title
-import com.pobedie.attackgraph.ui.stages.FirewallMapping
+import com.pobedie.attackgraph.ui.stages.firewallmapping.FirewallMapping
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 
+@Composable
+fun MainScreen(viewModel: MainViewModel) {
+    val snapshot by viewModel.state.collectAsStateWithLifecycle()
+    AttackGraphTheme(darkTheme = snapshot.main.isDarkMode) {
+        MainContent(viewModel, snapshot)
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun MainScreen(
-    viewModel: ViewModel
-){
-
-    val state by viewModel.state.collectAsStateWithLifecycle()
+private fun MainContent(viewModel: MainViewModel, snapshot: WorkflowState) {
+    val state = snapshot.main
 
     Column(
         modifier = Modifier
@@ -115,7 +121,7 @@ fun MainScreen(
             item {
                 StageButton(
                     onClick = {
-                        viewModel.switchToTechniqueSelectionStage()
+                        viewModel.techniqueSelection.switchToTechniqueSelectionStage()
                     },
                     buttonText = stringResource(Res.string.select_techniques_button),
                     hintText = stringResource(Res.string.select_techniques_hint),
@@ -127,7 +133,7 @@ fun MainScreen(
             item {
                 StageButton(
                     onClick = {
-                        viewModel.switchToFirewallMappingStage()
+                        viewModel.firewallMapping.switchToFirewallMappingStage()
                     },
                     buttonText = stringResource(Res.string.firewall_mapping_title),
                     hintText = stringResource(Res.string.firewall_mapping_hint),
@@ -139,7 +145,7 @@ fun MainScreen(
             item {
                 StageButton(
                     onClick = {
-                        viewModel.switchToAttackVectorBuildingStage()
+                        viewModel.graphBuilding.switchToAttackVectorBuildingStage()
                     },
                     buttonText = stringResource(Res.string.build_attack_vectors_button),
                     hintText = stringResource(Res.string.build_attack_vectors_hint),
@@ -151,7 +157,7 @@ fun MainScreen(
             item {
                 StageButton(
                     onClick = {
-                        viewModel.switchToPossibleAttackVectors()
+                        viewModel.possibleAttackVectors.switchToPossibleAttackVectors()
                     },
                     buttonText = stringResource(Res.string.possible_attack_vectors_button),
                     hintText = stringResource(Res.string.possible_attack_vectors_hint),
@@ -168,14 +174,58 @@ fun MainScreen(
             contentAlignment = Alignment.Center
         ) {
             when (state.stage) {
-                Stage.Import -> ImportStage(viewModel, state)
-                Stage.SystemConfiguration -> SystemConfiguration(viewModel, state)
-                Stage.FoundVulnerabilities -> FoundVulnerabilities(viewModel, state)
-                Stage.TechniqueSelection -> TechniqueSelection(viewModel, state)
-                Stage.FirewallMapping -> FirewallMapping(viewModel, state)
+                Stage.Import -> ImportStage(
+                    viewModel = viewModel.importStage,
+                    state = snapshot.importStage,
+                    main = state,
+                    settings = snapshot.neuralNetwork,
+                    neuralNetwork = viewModel.neuralNetwork,
+                    onToggleTheme = viewModel::toggleTheme,
+                    onLanguageChanged = viewModel::changeLanguage,
+                )
+                Stage.SystemConfiguration -> SystemConfiguration(
+                    viewModel = viewModel.systemConfiguration,
+                    state = SystemConfigurationViewState(
+                        state.hosts, state.currentHostIndex, state.softwareCatalog,
+                        state.isFoundVulnerabilitiesStageAvailable,
+                    ),
+                    hosts = viewModel.hosts,
+                    onContinue = viewModel::switchToFoundVulnerabilitiesStage,
+                )
+                Stage.FoundVulnerabilities -> FoundVulnerabilities(
+                    viewModel = viewModel.review,
+                    state = snapshot.review,
+                    main = state,
+                    settings = snapshot.neuralNetwork,
+                    onContinue = viewModel.techniqueSelection::switchToTechniqueSelectionStage,
+                )
+                Stage.TechniqueSelection -> TechniqueSelection(
+                    viewModel = viewModel.techniqueSelection,
+                    state = snapshot.techniqueSelection,
+                    main = state,
+                    hosts = viewModel.hosts,
+                    onBuildGraph = viewModel.graphBuilding::switchToAttackVectorBuildingStage,
+                )
+                Stage.FirewallMapping -> FirewallMapping(
+                    viewModel = viewModel.firewallMapping,
+                    state = FirewallMappingViewState(
+                        state.hosts, state.techniques, state.firewallRules, state.selectedNode, state.selectedEdge,
+                    ),
+                )
                 Stage.AttackVectorsBuilding,
                 Stage.EdgeValueCalculation,
-                Stage.PossibleAttackVectors -> AttackGraph(viewModel, state)
+                Stage.PossibleAttackVectors -> {
+                    val graph = state.graphDisplayState()
+                    val isResultsStage = state.stage == Stage.PossibleAttackVectors
+                    AttackGraph(
+                        actions = if (isResultsStage) viewModel.possibleAttackVectors.actions else viewModel.graphBuilding.actions,
+                        graphState = if (isResultsStage) {
+                            PossibleAttackVectorsViewState(graph)
+                        } else {
+                            GraphBuildingViewState(graph, state.stage)
+                        },
+                    )
+                }
             }
 
             Console(
@@ -188,11 +238,11 @@ fun MainScreen(
             )
         }
     }
-    state.dmRequestError?.let { error ->
+    snapshot.neuralNetwork.dmRequestError?.let { error ->
         DmErrorDialog(
             error = error,
-            onRetry = viewModel::retryDmRequest,
-            onDismiss = viewModel::dismissDmRequestError
+            onRetry = viewModel.neuralNetwork::retryDmRequest,
+            onDismiss = viewModel.neuralNetwork::dismissDmRequestError
         )
     }
 
