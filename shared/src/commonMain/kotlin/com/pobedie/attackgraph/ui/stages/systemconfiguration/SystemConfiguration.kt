@@ -78,6 +78,8 @@ import attackgraph.shared.generated.resources.software_version_label
 import attackgraph.shared.generated.resources.system_configuration_continue
 import attackgraph.shared.generated.resources.system_configuration_title
 import com.pobedie.attackgraph.core.entity.VulnerableSoftware
+import com.pobedie.attackgraph.core.entity.isOperatingSystem
+import com.pobedie.attackgraph.core.entity.isCompatibleWithHostOperatingSystem
 import com.pobedie.attackgraph.core.entity.operatingSystems
 import com.pobedie.attackgraph.core.entity.productKey
 import com.pobedie.attackgraph.core.entity.variantKey
@@ -100,6 +102,7 @@ internal fun SystemConfiguration(
     onContinue: () -> Unit,
 ) {
     val host = state.hosts.getOrNull(state.currentHostIndex)
+    val hostOperatingSystem = host?.software?.lastOrNull(VulnerableSoftware::isOperatingSystem)?.name?.trim()
     val catalog = state.softwareCatalog
     val catalogScrollState = rememberLazyListState()
     var query by remember { mutableStateOf("") }
@@ -110,8 +113,8 @@ internal fun SystemConfiguration(
                 .distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         }
     }
-    val results = remember(catalog, query, filters) {
-        groupSoftwareProducts(filterSoftware(catalog, query, filters))
+    val results = remember(catalog, query, filters, hostOperatingSystem) {
+        groupSoftwareProducts(filterSoftware(catalog, query, filters, hostOperatingSystem))
     }
     var selectedProduct by remember(host?.id, catalog) { mutableStateOf<List<VulnerableSoftware>?>(null) }
 
@@ -120,6 +123,7 @@ internal fun SystemConfiguration(
         SoftwareVariantDialog(
             product = product,
             operatingSystemFilter = filters[SoftwareFilter.OperatingSystem],
+            hostOperatingSystem = hostOperatingSystem,
             assigned = host.software,
             onDismiss = { selectedProduct = null },
             onAssign = { software ->
@@ -146,10 +150,12 @@ internal fun SystemConfiguration(
                 SoftwareFilter.entries.forEach { filter ->
                     val filterOptions = options.getValue(filter)
                     if (filter == SoftwareFilter.Platform && filterOptions.isEmpty()) return@forEach
+                    val followsHost = filter == SoftwareFilter.OperatingSystem && hostOperatingSystem != null
                     SoftwareFilterMenu(
                         label = stringResource(filter.label),
                         options = filterOptions,
-                        selected = filters[filter],
+                        selected = if (followsHost) hostOperatingSystem else filters[filter],
+                        enabled = !followsHost,
                         onSelect = { value ->
                             filters = if (value == null) filters - filter else filters + (filter to value)
                         }
@@ -265,11 +271,15 @@ internal enum class SoftwareFilter(
 internal fun filterSoftware(
     catalog: List<VulnerableSoftware>,
     query: String,
-    filters: Map<SoftwareFilter, String>
+    filters: Map<SoftwareFilter, String>,
+    hostOperatingSystem: String? = null
 ): List<VulnerableSoftware> {
     val search = query.trim()
+    val manualFilters = if (hostOperatingSystem == null) filters else filters - SoftwareFilter.OperatingSystem
     return catalog.filter { software ->
-        filters.all { (filter, selection) -> selection in filter.values(software) } &&
+        (hostOperatingSystem == null || software.isOperatingSystem() ||
+            software.operatingSystems().any { it.isCompatibleWithHostOperatingSystem(hostOperatingSystem) }) &&
+            manualFilters.all { (filter, selection) -> selection in filter.values(software) } &&
             (search.isEmpty() || software.matchesSearch(search))
     }
 }
@@ -283,6 +293,7 @@ private fun SoftwareFilterMenu(
     options: List<String>,
     selected: String?,
     includeAll: Boolean = true,
+    enabled: Boolean = true,
     onSelect: (String?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -290,7 +301,7 @@ private fun SoftwareFilterMenu(
     Column {
         OutlinedButton(
             onClick = { expanded = true },
-            enabled = options.isNotEmpty(),
+            enabled = enabled && options.isNotEmpty(),
             shape = RoundedCornerShape(8.dp)
         ) {
             Text(
@@ -300,7 +311,7 @@ private fun SoftwareFilterMenu(
             )
         }
         DropdownMenu(
-            expanded = expanded,
+            expanded = expanded && enabled,
             onDismissRequest = { expanded = false },
             modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
             properties = PopupProperties(focusable = true)
@@ -359,20 +370,17 @@ private fun SoftwareFilterMenu(
 private fun SoftwareVariantDialog(
     product: List<VulnerableSoftware>,
     operatingSystemFilter: String?,
+    hostOperatingSystem: String?,
     assigned: List<VulnerableSoftware>,
     onDismiss: () -> Unit,
     onAssign: (VulnerableSoftware) -> Unit
 ) {
-    val variants = remember(product, operatingSystemFilter) {
-        softwareVariants(product, operatingSystemFilter)
+    val variants = remember(product, operatingSystemFilter, hostOperatingSystem) {
+        softwareVariants(product, operatingSystemFilter, hostOperatingSystem)
     }
-    var selected by remember(variants) { mutableStateOf(variants.first()) }
-    val isOperatingSystem = product.any { software ->
-        software.type.any { type ->
-            type.trim().equals("Operating system", ignoreCase = true) ||
-                type.trim().equals("Операционная система", ignoreCase = true)
-        }
-    }
+    val firstVariant = variants.firstOrNull() ?: return
+    var selected by remember(variants) { mutableStateOf(firstVariant) }
+    val isOperatingSystem = product.any(VulnerableSoftware::isOperatingSystem)
     val forOperatingSystem = if (isOperatingSystem) variants else variants.filter { it.os == selected.os }
     val platforms = forOperatingSystem.map { it.platform }.distinct()
     val forPlatform = forOperatingSystem.filter { it.platform == selected.platform }
@@ -430,11 +438,17 @@ internal fun groupSoftwareProducts(catalog: List<VulnerableSoftware>) =
 
 internal fun softwareVariants(
     product: List<VulnerableSoftware>,
-    operatingSystem: String? = null
+    operatingSystem: String? = null,
+    hostOperatingSystem: String? = null
 ): List<VulnerableSoftware> = product
     .flatMap { software ->
-        software.operatingSystems().filter { operatingSystem == null || it == operatingSystem }
-            .map { os -> software.copy(os = os) }
+        val operatingSystems = software.operatingSystems()
+        val matchingSystems = when {
+            hostOperatingSystem == null -> operatingSystems.filter { operatingSystem == null || it == operatingSystem }
+            software.isOperatingSystem() -> operatingSystems
+            else -> operatingSystems.filter { it.isCompatibleWithHostOperatingSystem(hostOperatingSystem) }
+        }
+        matchingSystems.map { os -> software.copy(os = os) }
     }
     .distinctBy(VulnerableSoftware::variantKey)
     .sortedWith(

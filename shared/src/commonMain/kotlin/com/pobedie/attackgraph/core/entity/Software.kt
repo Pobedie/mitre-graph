@@ -35,8 +35,17 @@ internal fun VulnerableSoftware.productKey() = name.trim().lowercase() to vendor
 
 internal fun VulnerableSoftware.variantKey() = Triple(os, platform, version)
 
+internal fun VulnerableSoftware.isOperatingSystem(): Boolean = type.any {
+    val label = it.trim()
+    label.equals("Operating system", ignoreCase = true) ||
+        label.equals("Операционная система", ignoreCase = true)
+}
+
 internal fun VulnerableSoftware.operatingSystems() =
     os.split(',').map(String::trim).filter(String::isNotEmpty).ifEmpty { listOf("") }
+
+internal fun String.isCompatibleWithHostOperatingSystem(hostOperatingSystem: String): Boolean =
+    isBlank() || equals(hostOperatingSystem.trim(), ignoreCase = true)
 
 internal fun indexSoftwareVulnerabilities(vulnerabilities: List<FstekAiVulnerability>) =
     buildMap {
