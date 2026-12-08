@@ -1,10 +1,14 @@
 package com.pobedie.attackgraph.ui.stages.importdata
 
 import attackgraph.shared.generated.resources.Res
-import attackgraph.shared.generated.resources.file_blank_error
-import attackgraph.shared.generated.resources.file_not_found_error
-import attackgraph.shared.generated.resources.fstek_xml_expected
-import attackgraph.shared.generated.resources.fstek_xml_import_error
+import attackgraph.shared.generated.resources.atlas_source
+import attackgraph.shared.generated.resources.fstek_source
+import attackgraph.shared.generated.resources.source_check
+import attackgraph.shared.generated.resources.cached_source
+import attackgraph.shared.generated.resources.download_source
+import attackgraph.shared.generated.resources.source_ready
+import attackgraph.shared.generated.resources.fstek_update_found
+import attackgraph.shared.generated.resources.source_check_failed
 import attackgraph.shared.generated.resources.unexpected_error
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
@@ -46,43 +50,90 @@ internal class ImportViewModel(
             this
         }
 
-    fun importFstekXml(path: String) {
-        val previous = state.getAndUpdate {
-            if (it.importStage.isFstekImportInProgress) it
-            else it.copy(importStage = it.importStage.copy(isFstekImportInProgress = true, fstekImportError = null))
-        }
-        if (previous.importStage.isFstekImportInProgress) return
+    private val logger = java.util.logging.Logger.getLogger(ImportViewModel::class.java.name)
 
-        scope.launch {
+    private fun log(message: String) {
+        logger.info(message)
+        logToUiConsole(message)
+    }
+
+    private val cache = com.pobedie.attackgraph.core.ImportFileCache(mainRepository)
+
+    init {
+        refreshAtlas()
+        refreshFstek()
+    }
+
+    fun refreshAtlas() {
+        val previous = state.getAndUpdate { it.copy(importStage = it.importStage.copy(atlasFetching = true)) }
+        if (previous.importStage.atlasFetching) return
+        scope.launch(Dispatchers.IO) {
             try {
-                require(path.endsWith(".xml", ignoreCase = true)) {
-                    getString(Res.string.fstek_xml_expected)
-                }
-                val (vulnerabilities, catalog) = withContext(Dispatchers.IO) {
-                    val parsed = parseAiVulnerabilitiesFromXml(path)
-                    parsed to parsed.flatMap { it.software }.distinct()
-                }
-                clearVulnerabilityToTechniquesMapping()
-                state.update { workflow ->
-                    val main = workflow.main.copy(
-                        importedFstekPath = path,
-                        importedVulnerabilities = vulnerabilities,
-                        softwareCatalog = catalog,
-                    )
-                    workflow.copy(main = if (workflow.importStage.isAtlasImportInProgress) {
-                        main
-                    } else {
-                        main.openSystemConfigurationIfReady()
-                    })
+                updateImportState { it.copy(fileError = null) }
+                val source = getString(Res.string.atlas_source)
+                log(getString(Res.string.source_check, source))
+                val current = cache.cached("atlas")
+                if (current != null) log(getString(Res.string.cached_source, current.name))
+                updateImportState { it.copy(filePath = current?.path.orEmpty()) }
+                val latest = cache.atlas(current) { name -> log(getString(Res.string.download_source, name)) }
+                log(getString(Res.string.source_ready, latest.name))
+                updateImportState { it.copy(filePath = latest.path) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.log(java.util.logging.Level.WARNING, "ATLAS refresh failed", e)
+                val message = getString(Res.string.source_check_failed, getString(Res.string.atlas_source))
+                updateImportState { it.copy(fileError = message) }
+                logToUiConsole(message)
+            } finally {
+                updateImportState { it.copy(atlasFetching = false) }
+            }
+        }
+    }
+
+    fun refreshFstek(download: Boolean = false) {
+        val previous = state.getAndUpdate { it.copy(importStage = it.importStage.copy(isFstekImportInProgress = true)) }
+        if (previous.importStage.isFstekImportInProgress) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                updateImportState { it.copy(fstekImportError = null) }
+                val source = getString(Res.string.fstek_source)
+                log(getString(Res.string.source_check, source))
+                val current = cache.cached("fstek")
+                if (current != null) log(getString(Res.string.cached_source, current.name))
+                if (current == null || download) {
+                    log(getString(Res.string.download_source, source))
+                    val (file, vulnerabilities) = cache.downloadFstek(current)
+                    loadFstek(file, vulnerabilities)
+                    log(getString(Res.string.source_ready, source))
+                    updateImportState { it.copy(fstekUpdateAvailable = false) }
+                } else {
+                    if (state.value.main.importedFstekPath != current.path) {
+                        loadFstek(current, parseAiVulnerabilitiesFromXml(current.path))
+                    }
+                    val changed = cache.fstekChanged()
+                    log(if (changed) getString(Res.string.fstek_update_found) else getString(Res.string.source_ready, source))
+                    updateImportState { it.copy(fstekUpdateAvailable = changed) }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val error = getString(Res.string.fstek_xml_import_error, e.localizedMessage.orEmpty())
-                updateImportState { it.copy(fstekImportError = error) }
+                logger.log(java.util.logging.Level.WARNING, "FSTEK refresh failed", e)
+                val message = getString(Res.string.source_check_failed, getString(Res.string.fstek_source))
+                updateImportState { it.copy(fstekImportError = message) }
+                logToUiConsole(message)
             } finally {
                 updateImportState { it.copy(isFstekImportInProgress = false) }
             }
+        }
+    }
+
+    private suspend fun loadFstek(file: File, vulnerabilities: List<com.pobedie.attackgraph.core.entity.FstekAiVulnerability>) {
+        val catalog = vulnerabilities.flatMap { it.software }.distinct()
+        clearVulnerabilityToTechniquesMapping()
+        state.update { workflow ->
+            val main = workflow.main.copy(importedFstekPath = file.path, importedVulnerabilities = vulnerabilities, softwareCatalog = catalog)
+            workflow.copy(main = if (workflow.importStage.isAtlasImportInProgress) main else main.openSystemConfigurationIfReady())
         }
     }
 
@@ -96,7 +147,7 @@ internal class ImportViewModel(
         scope.launch {
             var completedManualMode: Boolean? = null
             try {
-                val fileContent = readAtlasData(previous) ?: return@launch
+                val fileContent = withContext(Dispatchers.IO) { File(previous.filePath).readText() }
                 updateImportState { it.copy(isCheckingModelConnections = true) }
                 val isInManualMode = try {
                     !neuralNetwork.checkModelConnections()
@@ -126,29 +177,6 @@ internal class ImportViewModel(
         }
     }
 
-    private suspend fun readAtlasData(source: ImportViewState): String? {
-        val bytes = if (source.isProvidedAtlasDateSelected) {
-            Res.readBytes(PROVIDED_ATLAS_DATA_PATH)
-        } else {
-            if (source.filePath.isBlank()) return null
-            val file = File(source.filePath)
-            if (!file.exists()) {
-                reportAtlasError(getString(Res.string.file_not_found_error, source.filePath))
-                return null
-            }
-            withContext(Dispatchers.IO) { file.readBytes() }
-        }
-        val content = bytes.decodeToString()
-        if (content.isNotBlank()) return content
-        reportAtlasError(getString(Res.string.file_blank_error, source.filePath))
-        return null
-    }
-
-    private fun reportAtlasError(error: String) {
-        updateImportState { it.copy(fileError = error) }
-        logToUiConsole("Error: $error")
-    }
-
     private suspend fun confirmManualMode(): Boolean {
         val answer = CompletableDeferred<Boolean>()
         manualModeConfirmation = answer
@@ -161,21 +189,7 @@ internal class ImportViewModel(
         }
     }
 
-    fun selectFile(
-        path: String? = null,
-        useDefault: Boolean = false
-    ) {
-        updateImportState {
-            it.copy(
-                filePath = path ?: it.filePath,
-                isProvidedAtlasDateSelected = useDefault
-            )
-        }
-    }
-
     private fun updateImportState(transform: (ImportViewState) -> ImportViewState) {
         state.update { it.copy(importStage = transform(it.importStage)) }
     }
 }
-
-private const val PROVIDED_ATLAS_DATA_PATH = "files/ATLAS-2026.05.yaml"

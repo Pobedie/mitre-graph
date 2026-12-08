@@ -12,7 +12,8 @@ import com.pobedie.attackgraph.core.entity.VulnerabilityTechniqueSuggestion
 internal data class ImportViewState(
     val filePath: String = "",
     val fileError: String? = null,
-    val isProvidedAtlasDateSelected: Boolean = false,
+    val atlasFetching: Boolean = false,
+    val fstekUpdateAvailable: Boolean = false,
     val isAtlasImportInProgress: Boolean = false,
     val isCheckingModelConnections: Boolean = false,
     val needsManualModeConfirmation: Boolean = false,

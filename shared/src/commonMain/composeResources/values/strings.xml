@@ -4,7 +4,7 @@
     <string name="manual_mode_confirmation">Automated mapping of vulnerabilities to techniques requires both the decision model and the LLM to be connected. Continue in manual mode?</string>
     <string name="manual_mode_continue">Continue in manual mode</string>
     <string name="manual_mode_active">Manual mode is active.</string>
-    <string name="import_hint">Import a YAML file with MITRE ATLAS data and configure neural network settings.\n\nYou can find this file at https://github.com/mitre-atlas/atlas-data/blob/main/dist/ or use the included one (it might be not relevant)</string>
+    <string name="import_hint">Check the FSTEC and MITRE ATLAS data sources, configure model connections, and start the ATLAS import.</string>
     <string name="select_techniques_button">Select techniques</string>
     <string name="select_techniques_hint">Select attack techniques from each tactic</string>
     <string name="build_attack_vectors_button">Build attack vectors</string>
@@ -109,7 +109,7 @@
     <string name="system_configuration_title">System configuration</string>
     <string name="system_configuration_hint">Assign software to hosts</string>
     <string name="system_configuration_continue">View found vulnerabilities</string>
-    <string name="system_configuration_import_required">System configuration requires ATLAS data and FSTEC XML.</string>
+
     <string name="software_search_label">Search software</string>
     <string name="software_vendor_filter">Vendor</string>
     <string name="software_platform_filter">Platform</string>
@@ -156,4 +156,18 @@
     <string name="vulnerability_mapping_configure">Configure both models during import to start mapping.</string>
     <string name="vulnerability_mapping_confirm">This process may take up to 10 minutes. It will be faster on subsequent runs if the vulnerability and technique content stays the same, and you use the same LLM model.</string>
     <string name="vulnerability_mapping_start">Start mapping</string>
+    <string name="retry_source">Retry</string>
+    <string name="update_fstek">Download updated vulnerabilities</string>
+    <string name="atlas_source">MITRE ATLAS</string>
+    <string name="fstek_source">FSTEC</string>
+    <string name="source_check">Checking %1$s for updates…</string>
+    <string name="cached_source">Using cached %1$s</string>
+    <string name="download_source">Downloading %1$s…</string>
+    <string name="source_ready">%1$s is ready</string>
+    <string name="fstek_update_found">FSTEC update available</string>
+    <string name="source_check_failed">Could not refresh %1$s. See the application log for details.</string>
+    <string name="theme_dark">DARK</string>
+    <string name="theme_light">LIGHT</string>
+    <string name="language_english">ENGLISH</string>
+    <string name="language_russian">РУССКИЙ</string>
 </resources>

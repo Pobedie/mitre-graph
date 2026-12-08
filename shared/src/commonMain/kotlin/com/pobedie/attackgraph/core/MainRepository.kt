@@ -53,13 +53,17 @@ class MainRepository(
             }
     }
 
-    suspend fun importMitreAtlasData(yamlContent: String) = withContext(Dispatchers.IO) {
+    internal fun decodeAtlas(yamlContent: String): AtlasYaml {
         val yaml = Yaml(
             configuration = YamlConfiguration(
                 strictMode = false
             )
         )
-        val atlasData = yaml.decodeFromString(AtlasYaml.serializer(), yamlContent)
+        return yaml.decodeFromString(AtlasYaml.serializer(), yamlContent)
+    }
+
+    suspend fun importMitreAtlasData(yamlContent: String) = withContext(Dispatchers.IO) {
+        val atlasData = decodeAtlas(yamlContent)
 
         val tacticPositions = atlasData.relationships["ATLAS-matrix"]?.sequences?.associate { it.target to it.position } ?: emptyMap()
 

@@ -1,0 +1,12 @@
+ensureTable:
+CREATE TABLE IF NOT EXISTS file_cache (
+    source TEXT PRIMARY KEY NOT NULL,
+    filename TEXT NOT NULL,
+    last_modified TEXT
+);
+
+lookup:
+SELECT * FROM file_cache WHERE source = ?;
+
+save:
+INSERT OR REPLACE INTO file_cache(source, filename, last_modified) VALUES (?, ?, ?);

@@ -4,7 +4,7 @@
     <string name="manual_mode_confirmation">Для автоматического сопоставления уязвимостей с техниками необходимо подключить обе модели: модель принятия решений и LLM. Продолжить в ручном режиме?</string>
     <string name="manual_mode_continue">Продолжить в ручном режиме</string>
     <string name="manual_mode_active">Включён ручной режим.</string>
-    <string name="import_hint">Импорт YAML файла с данными MITRE ATLAS и настройка параметров нейронной сети.\n\nВы можете найти этот файл по адресу https://github.com/mitre-atlas/atlas-data/blob/main/dist/ или использовать включенный (он может быть неактуальным)</string>
+    <string name="import_hint">Проверьте состояние банков ФСТЭК и MITRE ATLAS, настройте подключение к моделям и запустите импорт ATLAS.</string>
     <string name="select_techniques_button">Выбрать техники</string>
     <string name="select_techniques_hint">Выберите техники атак из каждой тактики</string>
     <string name="build_attack_vectors_button">Построить векторы атаки</string>
@@ -109,7 +109,7 @@
     <string name="system_configuration_title">Конфигурация системы</string>
     <string name="system_configuration_hint">Назначьте программное обеспечение хостам</string>
     <string name="system_configuration_continue">Просмотреть найденные уязвимости</string>
-    <string name="system_configuration_import_required">Для настройки системы импортируйте данные ATLAS и XML ФСТЭК.</string>
+
     <string name="software_search_label">Поиск программного обеспечения</string>
     <string name="software_vendor_filter">Производитель</string>
     <string name="software_platform_filter">Платформа</string>
@@ -156,4 +156,18 @@
     <string name="vulnerability_mapping_configure">Настройте обе модели на этапе импорта, чтобы начать сопоставление.</string>
     <string name="vulnerability_mapping_confirm">Этот процесс может занять до 10 минут. При повторном запуске — меньше, при условии, что контент уязвимостей/техник не изменился и используется та же LLM-модель.</string>
     <string name="vulnerability_mapping_start">Начать сопоставление</string>
+    <string name="retry_source">Повторить</string>
+    <string name="update_fstek">Скачать обновлённый банк уязвимостей</string>
+    <string name="atlas_source">MITRE ATLAS</string>
+    <string name="fstek_source">ФСТЭК</string>
+    <string name="source_check">Проверка обновлений %1$s…</string>
+    <string name="cached_source">Используется локальная копия %1$s</string>
+    <string name="download_source">Загрузка %1$s…</string>
+    <string name="source_ready">%1$s готов к использованию</string>
+    <string name="fstek_update_found">Доступно обновление банка ФСТЭК</string>
+    <string name="source_check_failed">Не удалось обновить %1$s. Подробности в журнале приложения.</string>
+    <string name="theme_dark">ТЁМНАЯ</string>
+    <string name="theme_light">СВЕТЛАЯ</string>
+    <string name="language_english">АНГЛИЙСКИЙ</string>
+    <string name="language_russian">РУССКИЙ</string>
 </resources>
