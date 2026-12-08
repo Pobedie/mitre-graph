@@ -35,7 +35,7 @@ data class MainViewState(
     val isPossibleAttackVectorsStageAvailable: Boolean = false,
     val mitigations: List<Mitigation> = emptyList(),
     val isDarkMode: Boolean = false,
-    val language: Language = Language.English,
+    val language: Language = Language.Russian,
     val consoleText: String = "",
     val isConsoleFrozen: Boolean = false,
 ) {
