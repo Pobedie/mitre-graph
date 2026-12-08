@@ -1,18 +1,18 @@
 ensureKeywordCacheTable:
-CREATE TABLE IF NOT EXISTS keyword_cache (
+CREATE TABLE IF NOT EXISTS model_keyword_cache (
     record_kind TEXT NOT NULL,
     record_id TEXT NOT NULL,
     content_hash TEXT NOT NULL,
     model_name TEXT NOT NULL,
     keywords_json TEXT NOT NULL,
-    PRIMARY KEY (record_kind, record_id)
+    PRIMARY KEY (record_kind, record_id, model_name)
 );
 
 getKeywords:
 SELECT keywords_json
-FROM keyword_cache
+FROM model_keyword_cache
 WHERE record_kind = ? AND record_id = ? AND content_hash = ? AND model_name = ?;
 
 saveKeywords:
-INSERT OR REPLACE INTO keyword_cache(record_kind, record_id, content_hash, model_name, keywords_json)
+INSERT OR REPLACE INTO model_keyword_cache(record_kind, record_id, content_hash, model_name, keywords_json)
 VALUES (?, ?, ?, ?, ?);
