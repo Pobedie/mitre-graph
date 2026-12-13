@@ -77,6 +77,10 @@ class MainViewModel private constructor(
     )
     internal val state = mutableState.asStateFlow()
 
+    init {
+        applyDesktopLocale(state.value.main.language)
+    }
+
     internal val neuralNetwork = NeuralNetworkModel(scope, mainRepository, dmService, mutableState, llmSettingsStore)
     internal val hosts = HostModel(scope, mutableState)
     private val graph = GraphModel(mutableState)
@@ -136,16 +140,15 @@ class MainViewModel private constructor(
     }
 
     fun changeLanguage(language: Language) {
+        applyDesktopLocale(language)
         mutableState.updateMain {
             it.copy(language = language)
         }
-        // Workaround for Desktop to update locale for Compose Resources
-        try {
-            val locale = Locale(language.code)
-            Locale.setDefault(locale)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    }
+
+    private fun applyDesktopLocale(language: Language) {
+        // Compose Resources on Desktop uses the JVM default locale.
+        Locale.setDefault(Locale.forLanguageTag(language.code))
     }
 
     fun toggleTheme() {

@@ -45,13 +45,13 @@ import androidx.compose.ui.semantics.Role
 import com.pobedie.attackgraph.ui.theme.*
 import androidx.compose.ui.unit.dp
 import attackgraph.shared.generated.resources.Res
+import attackgraph.shared.generated.resources.atlas_file_loaded
 import attackgraph.shared.generated.resources.atlas_source
 import attackgraph.shared.generated.resources.fstek_source
 import attackgraph.shared.generated.resources.connecting_status
 import attackgraph.shared.generated.resources.connection_failed
 import attackgraph.shared.generated.resources.connection_success
 import attackgraph.shared.generated.resources.retry_source
-import attackgraph.shared.generated.resources.update_fstek
 import attackgraph.shared.generated.resources.import_button
 import attackgraph.shared.generated.resources.llm_model_size_hint
 import attackgraph.shared.generated.resources.llm_model_warning
@@ -62,6 +62,7 @@ import attackgraph.shared.generated.resources.dm_api_key_label
 import attackgraph.shared.generated.resources.dm_model_label
 import attackgraph.shared.generated.resources.dm_settings_title
 import attackgraph.shared.generated.resources.dm_url_label
+import attackgraph.shared.generated.resources.fstek_last_updated
 import attackgraph.shared.generated.resources.fstek_xml_loaded
 import attackgraph.shared.generated.resources.fstek_xml_loading
 import attackgraph.shared.generated.resources.theme_dark
@@ -78,6 +79,9 @@ import com.pobedie.attackgraph.ui.NeuralNetworkState
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,7 +121,9 @@ internal fun ImportStage(
             ) {
                 Text(stringResource(Res.string.atlas_source), style = MaterialTheme.typography.titleLarge)
                 if (state.atlasFetching) CircularProgressIndicator()
-                if (state.filePath.isNotBlank()) Text(File(state.filePath).name)
+                if (state.filePath.isNotBlank()) {
+                    Text(stringResource(Res.string.atlas_file_loaded, File(state.filePath).name))
+                }
                 state.fileError?.let {
                     Text(it, color = ErrorColor)
                     Button(onClick = viewModel::refreshAtlas, enabled = !state.atlasFetching && !state.isAtlasImportInProgress) {
@@ -127,9 +133,9 @@ internal fun ImportStage(
 
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(Res.string.fstek_source), style = MaterialTheme.typography.titleLarge)
-                if (state.fstekUpdateAvailable || state.fstekImportError != null) {
-                    Button(onClick = { viewModel.refreshFstek(download = state.fstekUpdateAvailable) }, enabled = !state.isFstekImportInProgress) {
-                        Text(stringResource(if (state.fstekUpdateAvailable) Res.string.update_fstek else Res.string.retry_source))
+                if (state.fstekImportError != null) {
+                    Button(onClick = { viewModel.refreshFstek() }, enabled = !state.isFstekImportInProgress) {
+                        Text(stringResource(Res.string.retry_source))
                     }
                 }
                 if (state.isFstekImportInProgress) {
@@ -141,6 +147,11 @@ internal fun ImportStage(
                         Text(
                             text = stringResource(Res.string.fstek_xml_loaded, File(path).name, main.softwareCatalog.size)
                         )
+                        state.fstekLastUpdated?.let { date ->
+                            val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                .withLocale(Locale.forLanguageTag(main.language.code))
+                            Text(stringResource(Res.string.fstek_last_updated, date.format(formatter)))
+                        }
                     }
                 }
                 state.fstekImportError?.let { error ->

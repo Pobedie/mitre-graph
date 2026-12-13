@@ -12,6 +12,7 @@ import com.pobedie.attackgraph.core.entity.VulnerabilityTechniqueSuggestion
 import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
 import com.pobedie.attackgraph.core.entity.productKey
 import com.pobedie.attackgraph.core.entity.variantKey
+import java.time.LocalDate
 
 internal data class ImportViewState(
     val filePath: String = "",
@@ -23,6 +24,7 @@ internal data class ImportViewState(
     val needsManualModeConfirmation: Boolean = false,
     val isFstekImportInProgress: Boolean = false,
     val fstekImportError: String? = null,
+    val fstekLastUpdated: LocalDate? = null,
 )
 
 internal data class FoundVulnerabilitiesViewState(

@@ -5,6 +5,10 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.cert.X509Certificate
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
@@ -47,6 +51,17 @@ internal class ImportFileCache(private val repository: MainRepository) {
             return target
         } finally {
             stage.delete()
+        }
+    }
+
+    fun fstekLastUpdated(file: File): LocalDate? {
+        val modified = queries.lookup("fstek").executeAsOneOrNull()
+            ?.takeIf { it.filename == file.name }
+            ?.last_modified ?: return null
+        return try {
+            ZonedDateTime.parse(modified, DateTimeFormatter.RFC_1123_DATE_TIME).toLocalDate()
+        } catch (_: DateTimeParseException) {
+            null
         }
     }
 

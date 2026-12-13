@@ -126,7 +126,8 @@
     <string name="software_unnamed">Unnamed software</string>
     <string name="software_host_name">Host name</string>
     <string name="fstek_xml_loading">Reading FSTEC XML…</string>
-    <string name="fstek_xml_loaded">Loaded %1$s (%2$d software records)</string>
+    <string name="fstek_xml_loaded">Loaded %1$s (%2$d records)</string>
+    <string name="fstek_last_updated">Last updated %1$s</string>
     <string name="fstek_xml_import_error">Could not import FSTEC XML: %1$s</string>
     <string name="fstek_xml_expected">Select an XML file.</string>
     <string name="software_version_label">Version</string>
@@ -158,8 +159,8 @@
     <string name="vulnerability_mapping_confirm">This process may take up to 10 minutes. It will be faster on subsequent runs if the vulnerability and technique content stays the same, and you use the same LLM model.</string>
     <string name="vulnerability_mapping_start">Start mapping</string>
     <string name="retry_source">Retry</string>
-    <string name="update_fstek">Download updated vulnerabilities</string>
     <string name="atlas_source">MITRE ATLAS</string>
+    <string name="atlas_file_loaded">Loaded %1$s</string>
     <string name="fstek_source">FSTEC</string>
     <string name="source_check">Checking %1$s for updates…</string>
     <string name="cached_source">Using cached %1$s</string>

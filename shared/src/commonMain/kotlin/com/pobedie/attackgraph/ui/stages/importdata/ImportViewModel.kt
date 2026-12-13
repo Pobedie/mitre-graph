@@ -130,10 +130,14 @@ internal class ImportViewModel(
 
     private suspend fun loadFstek(file: File, vulnerabilities: List<com.pobedie.attackgraph.core.entity.FstekAiVulnerability>) {
         val catalog = vulnerabilities.flatMap { it.software }.distinct()
+        val lastUpdated = cache.fstekLastUpdated(file)
         clearVulnerabilityToTechniquesMapping()
         state.update { workflow ->
             val main = workflow.main.copy(importedFstekPath = file.path, importedVulnerabilities = vulnerabilities, softwareCatalog = catalog)
-            workflow.copy(main = if (workflow.importStage.isAtlasImportInProgress) main else main.openSystemConfigurationIfReady())
+            workflow.copy(
+                main = if (workflow.importStage.isAtlasImportInProgress) main else main.openSystemConfigurationIfReady(),
+                importStage = workflow.importStage.copy(fstekLastUpdated = lastUpdated),
+            )
         }
     }
 
