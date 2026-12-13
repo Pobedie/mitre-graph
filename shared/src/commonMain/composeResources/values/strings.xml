@@ -105,7 +105,7 @@
     <string name="dm_error_cancel">Cancel</string>
     <string name="dm_advanced_settings">Advanced settings</string>
     <string name="dm_target_batch_size">Technique mapping batch size: %1$d</string>
-    <string name="dm_target_batch_size_hint">Maximum number of ATLAS techniques sent in one request for each vulnerability.</string>
+    <string name="dm_target_batch_size_hint">Maximum number of ATLAS techniques, that will be processed by decision model, sent in one request for each vulnerability.</string>
     <string name="system_configuration_title">System configuration</string>
     <string name="system_configuration_hint">Assign software to hosts</string>
     <string name="system_configuration_continue">View found vulnerabilities</string>

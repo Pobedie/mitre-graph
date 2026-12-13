@@ -105,7 +105,7 @@
     <string name="dm_error_cancel">Отмена</string>
     <string name="dm_advanced_settings">Дополнительные настройки</string>
     <string name="dm_target_batch_size">Размер пакета техник для сопоставления: %1$d</string>
-    <string name="dm_target_batch_size_hint">Максимальное число техник ATLAS в одном запросе для каждой уязвимости.</string>
+    <string name="dm_target_batch_size_hint">Максимальное число техник MITRE, который будут обработаны моделью принятия решений, в одном запросе для каждой уязвимости.</string>
     <string name="system_configuration_title">Конфигурация системы</string>
     <string name="system_configuration_hint">Назначьте программное обеспечение хостам</string>
     <string name="system_configuration_continue">Просмотреть найденные уязвимости</string>
