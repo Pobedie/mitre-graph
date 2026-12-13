@@ -146,6 +146,7 @@
     <string name="vulnerability_class_architecture">Architecture vulnerability</string>
     <string name="vulnerability_class_multifactor">Multifactor vulnerability</string>
     <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
+    <string name="vulnerability_software_info_content_desc">Vulnerability and software details</string>
     <string name="vulnerability_suggested_techniques_title">Suggested ATLAS matches</string>
     <string name="vulnerability_suggested_techniques_empty">No suggestions above the configured confidence threshold.</string>
     <string name="vulnerability_suggested_technique">%1$s · %2$s (confidence %3$s)</string>

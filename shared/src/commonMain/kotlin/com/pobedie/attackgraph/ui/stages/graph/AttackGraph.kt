@@ -39,6 +39,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -78,6 +80,7 @@ import attackgraph.shared.generated.resources.Res
 import attackgraph.shared.generated.resources.description_maturity_severity_format
 import attackgraph.shared.generated.resources.deselect_hint
 import attackgraph.shared.generated.resources.edge_probability_risk_format
+import attackgraph.shared.generated.resources.found_vulnerabilities_no_description
 import attackgraph.shared.generated.resources.ic_info
 import attackgraph.shared.generated.resources.ic_shield
 import attackgraph.shared.generated.resources.maturity_demonstrated
@@ -91,6 +94,7 @@ import attackgraph.shared.generated.resources.set_as_relevant
 import attackgraph.shared.generated.resources.show_mitigation_info_content_desc
 import attackgraph.shared.generated.resources.technique_description_content_desc
 import attackgraph.shared.generated.resources.unknown_value
+import attackgraph.shared.generated.resources.vulnerability_software_info_content_desc
 import com.pobedie.attackgraph.ui.theme.*
 import com.dk.kuiver.model.KuiverNode
 import com.dk.kuiver.model.buildKuiver
@@ -102,6 +106,7 @@ import com.dk.kuiver.model.nodes
 import com.dk.kuiver.rememberKuiverViewerState
 import com.dk.kuiver.renderer.KuiverViewer
 import com.dk.kuiver.renderer.KuiverViewerConfig
+import com.dk.kuiver.ui.ArrowDrawer
 import com.dk.kuiver.ui.EdgeContentWithLabel
 import com.dk.kuiver.ui.LabelPlacement
 import com.dk.kuiver.util.calculatePositionBounds
@@ -112,8 +117,10 @@ import com.pobedie.attackgraph.core.entity.TechniqueMaturity
 import com.pobedie.attackgraph.ui.Stage
 import com.pobedie.attackgraph.ui.GraphActions
 import com.pobedie.attackgraph.ui.GraphViewState
+import com.pobedie.attackgraph.ui.GraphVulnerabilitySoftware
 import com.pobedie.attackgraph.ui.components.DeleteButton
 import com.pobedie.attackgraph.ui.components.FloatInputField
+import com.pobedie.attackgraph.ui.stages.systemconfiguration.softwareName
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -128,6 +135,8 @@ internal fun AttackGraph(
 ) {
     val state = graphState.display
     val stage = graphState.stage
+    val nodeWidth = if (state.mappedSoftwareByNodeId.isEmpty()) NODE_WIDTH else MAPPED_NODE_WIDTH
+    val columnWidth = COLUMN_X_WIDTH + (nodeWidth - NODE_WIDTH)
     val tactics = remember(state.nodes) {
         state.nodes.map { it.tactic }.toSet().sortedBy { it.position }
     }
@@ -155,7 +164,7 @@ internal fun AttackGraph(
 
     var hostContainers by remember { mutableStateOf<List<HostContainerData>>(emptyList()) }
 
-    val tacticLayout: LayoutProvider = remember(state.nodes, tacticToHosts) {
+    val tacticLayout: LayoutProvider = remember(state.nodes, tacticToHosts, nodeWidth) {
         { kuiver, _ ->
             val updatedNodes = mutableListOf<KuiverNode>()
             val newHostContainers = mutableListOf<HostContainerData>()
@@ -178,7 +187,7 @@ internal fun AttackGraph(
                             libNode.copy(
                                 // Kuiver positions nodes by their center, not their top-left corner.
                                 position = DpOffset(
-                                    x + NODE_X_OFFSET + NODE_WIDTH / 2f,
+                                    x + NODE_X_OFFSET + nodeWidth / 2f,
                                     currentY + nodeHeight / 2f
                                 )
                             )
@@ -192,7 +201,7 @@ internal fun AttackGraph(
                             rect = DpRect(
                                 left = x,
                                 top = hostStartY,
-                                right = x + NODE_WIDTH + HOST_CONTAINER_WIDTH_PADDING,
+                                right = x + nodeWidth + HOST_CONTAINER_WIDTH_PADDING,
                                 bottom = currentY - NODE_Y_SPACING + HOST_CONTAINER_BOTTOM_PADDING
                             )
                         )
@@ -259,7 +268,7 @@ internal fun AttackGraph(
             val columnXOffset = vsOffset + (COLUMN_X_SPACING * index - coordsOffset) * vsScale
             TacticColumn(
                 xOffset = columnXOffset,
-                width = COLUMN_X_WIDTH * vsScale,
+                width = columnWidth * vsScale,
                 tacticName = tactic.name,
                 color = tactic.color
             )
@@ -337,8 +346,9 @@ internal fun AttackGraph(
             nodeContent = { libNode ->
                 val node = state.nodes.findLast { it.id == libNode.id } ?: return@KuiverViewer
                 TechniqueNode(
-                    modifier = Modifier.width(NODE_WIDTH),
+                    modifier = Modifier.width(nodeWidth),
                     node = node,
+                    mappedSoftware = state.mappedSoftwareByNodeId[node.id].orEmpty(),
                     isSelected = node.id == state.selectedNode,
                     isTarget = state.targetTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
                     isRoot = state.rootTechniques.any { it.first == node.techniqueId && it.second == node.hostId },
@@ -370,14 +380,23 @@ internal fun AttackGraph(
                     _edge != null && _edge.startNode == it.first && _edge.endNode == it.second
                 } ?: false
                 val isDisallowed = _edge?.state == EdgeState.Blocked
+                val edgeDirection = to - from
+                val edgeLength = edgeDirection.getDistance()
+                val arrowTip = if (libEdge.fromId != libEdge.toId && edgeLength > 0f) {
+                    // Kuiver's geometric endpoint stops four pixels before the node border.
+                    to + edgeDirection * (KUIVER_EDGE_PADDING_PX / edgeLength)
+                } else {
+                    to
+                }
                 Box(
                     modifier = Modifier.zIndex(if (isSelected) 1000f else 0f)
                 ) {
                     EdgeContentWithLabel(
                         from,
-                        to,
+                        arrowTip,
                         color = edgeColor,
                         strokeWidth = edgeWidth,
+                        arrowDrawer = TechniqueArrowDrawer,
                         enableCurve = true,
                         dashed = isDisallowed,
                         labelPlacement = LabelPlacement.END,
@@ -453,6 +472,7 @@ data class HostContainerData(
 @Composable
 private fun TechniqueNode(
     node: Node,
+    mappedSoftware: List<GraphVulnerabilitySoftware>,
     isSelected: Boolean,
     isTarget: Boolean,
     isRoot: Boolean,
@@ -463,16 +483,7 @@ private fun TechniqueNode(
     onToggleMitigationRelevance: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val techniqueTooltipState = rememberTooltipState(isPersistent = true)
-    var techniqueShowTooltip by remember{ mutableStateOf(false) }
-    var isTechniqueInfoIconVisible by remember{ mutableStateOf(false) }
-    LaunchedEffect(techniqueShowTooltip) {
-        if (techniqueShowTooltip) {
-            techniqueTooltipState.show()
-        } else {
-            techniqueTooltipState.dismiss()
-        }
-    }
+    var isTechniqueInfoIconVisible by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -515,10 +526,28 @@ private fun TechniqueNode(
             Text(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 8.dp),
+                    .padding(
+                        start = 8.dp,
+                        end = if (mappedSoftware.isEmpty()) 8.dp else 32.dp,
+                        top = 8.dp,
+                        bottom = 8.dp,
+                    ),
                 text = node.name,
                 color = NodeTextColor,
             )
+
+            if (mappedSoftware.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (match in mappedSoftware) {
+                        key(match.vulnerability.identifier, match.software) {
+                            VulnerabilitySoftwareCard(match)
+                        }
+                    }
+                }
+            }
 
             if (areMitigationsShown && mitigations.isNotEmpty()) {
                 FlowRow(
@@ -608,60 +637,148 @@ private fun TechniqueNode(
             }
         }
 
-        TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                positioning = TooltipAnchorPosition.Above,
-                spacingBetweenTooltipAndAnchor = 0.dp
-            ),
-            enableUserInput = false,
-            tooltip = {
-                PlainTooltip(
-                    maxWidth = 400.dp,
-                    containerColor = TooltipBackgroundColor,
-                    contentColor = TooltipContentColor
-                ) {
-                    SelectionContainer {
-                        val maturityString = stringResource(
-                            when (node.maturity) {
-                                TechniqueMaturity.Demonstrated -> Res.string.maturity_demonstrated
-                                TechniqueMaturity.Feasible -> Res.string.maturity_feasible
-                                TechniqueMaturity.Realized -> Res.string.maturity_realized
-                                TechniqueMaturity.Unknown -> Res.string.maturity_unknown
-                            }
-                        )
-                        Text(
-                            stringResource(
-                                Res.string.description_maturity_severity_format,
-                                node.techniqueId,
-                                maturityString,
-                                node.severityScore,
-                                node.description
-                            )
-                        )
-                    }
-                }
-            },
-            state = techniqueTooltipState,
-            onDismissRequest = { techniqueShowTooltip = false }
+        GraphInfoHint(
+            modifier = Modifier.align(Alignment.TopEnd),
+            isVisible = isTechniqueInfoIconVisible,
+            tint = InfoIconColor,
+            contentDescription = stringResource(Res.string.technique_description_content_desc),
         ) {
-            Icon(
-                modifier = Modifier
-                    .size(32.dp)
-                    .scale(0.5f)
-                    .align(Alignment.TopEnd)
-                    .clip(CircleShape)
-                    .padding(2.dp)
-                    .alpha(if (isTechniqueInfoIconVisible) 1f else 0f)
-                    // todo: remove onHover highlighting
-                    .clickable {
-                        techniqueShowTooltip = true
-                    },
-                painter = painterResource(Res.drawable.ic_info),
-                tint = InfoIconColor,
-                contentDescription = stringResource(Res.string.technique_description_content_desc)
+            val maturityString = stringResource(
+                when (node.maturity) {
+                    TechniqueMaturity.Demonstrated -> Res.string.maturity_demonstrated
+                    TechniqueMaturity.Feasible -> Res.string.maturity_feasible
+                    TechniqueMaturity.Realized -> Res.string.maturity_realized
+                    TechniqueMaturity.Unknown -> Res.string.maturity_unknown
+                }
+            )
+            Text(
+                stringResource(
+                    Res.string.description_maturity_severity_format,
+                    node.techniqueId,
+                    maturityString,
+                    node.severityScore,
+                    node.description,
+                )
             )
         }
     }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun VulnerabilitySoftwareCard(match: GraphVulnerabilitySoftware) {
+    val (vulnerability, software) = match
+    val title = vulnerability.name.ifBlank { vulnerability.identifier }
+    val shortTitle = if (title.length > MAX_VULNERABILITY_TITLE_LENGTH) {
+        title.take(MAX_VULNERABILITY_TITLE_LENGTH - 1)
+            .trimEnd { it.isWhitespace() || it.isHighSurrogate() } + "…"
+    } else {
+        title
+    }
+    val softwareTitle = softwareName(software)
+    val shape = RoundedCornerShape(6.dp)
+    var isInfoVisible by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(TechniqueInHostBackground, shape)
+            .border(1.dp, HostContainerBorder, shape)
+            .onPointerEvent(PointerEventType.Enter) { isInfoVisible = true }
+            .onPointerEvent(PointerEventType.Exit) { isInfoVisible = false },
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 6.dp, end = 32.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(shortTitle, color = PrimaryTextColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(softwareTitle, color = SecondaryTextColor, fontSize = 12.sp)
+        }
+        GraphInfoHint(
+            modifier = Modifier.align(Alignment.TopEnd),
+            isVisible = isInfoVisible,
+            tint = PrimaryTextColor,
+            contentDescription = stringResource(Res.string.vulnerability_software_info_content_desc),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(softwareTitle, fontWeight = FontWeight.Bold)
+                val softwareDetails = listOf(software.vendor, software.os, software.platform)
+                    .filter(String::isNotBlank)
+                    .joinToString(" · ")
+                if (softwareDetails.isNotEmpty()) Text(softwareDetails)
+                if (title != vulnerability.identifier) Text(title, fontWeight = FontWeight.Bold)
+                Text(vulnerability.identifier)
+                Text(
+                    vulnerability.description.ifBlank {
+                        stringResource(Res.string.found_vulnerabilities_no_description)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GraphInfoHint(
+    isVisible: Boolean,
+    tint: Color,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val tooltipState = rememberTooltipState(isPersistent = true)
+    var showTooltip by remember { mutableStateOf(false) }
+    LaunchedEffect(showTooltip) {
+        if (showTooltip) tooltipState.show() else tooltipState.dismiss()
+    }
+
+    TooltipBox(
+        modifier = modifier,
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            positioning = TooltipAnchorPosition.Above,
+            spacingBetweenTooltipAndAnchor = 0.dp,
+        ),
+        enableUserInput = false,
+        tooltip = {
+            PlainTooltip(
+                maxWidth = 400.dp,
+                containerColor = TooltipBackgroundColor,
+                contentColor = TooltipContentColor,
+            ) {
+                SelectionContainer { content() }
+            }
+        },
+        state = tooltipState,
+        onDismissRequest = { showTooltip = false },
+    ) {
+        Icon(
+            modifier = Modifier
+                .size(32.dp)
+                .scale(0.5f)
+                .clip(CircleShape)
+                .padding(2.dp)
+                .alpha(if (isVisible) 1f else 0f)
+                .clickable { showTooltip = true },
+            painter = painterResource(Res.drawable.ic_info),
+            tint = tint,
+            contentDescription = contentDescription,
+        )
+    }
+}
+
+private val TechniqueArrowDrawer: ArrowDrawer = { tip, direction, color, size ->
+    val base = tip - direction * size
+    val halfWidth = Offset(-direction.y, direction.x) * (size / 2f)
+    drawPath(
+        path = Path().apply {
+            moveTo(tip.x, tip.y)
+            lineTo(base.x + halfWidth.x, base.y + halfWidth.y)
+            lineTo(base.x - halfWidth.x, base.y - halfWidth.y)
+            close()
+        },
+        color = color.copy(alpha = 1f),
+    )
 }
 
 @Composable
@@ -808,8 +925,9 @@ fun Modifier.sideBorders(width: Dp, color: Color): Modifier = this.drawBehind {
 
 
 // Kuiver's graph coordinate space is dp throughout, so these are density-independent
+private const val KUIVER_EDGE_PADDING_PX = 4f
 private val COLUMN_X_SPACING = 400.dp
-private val COLUMN_X_WIDTH = 230.dp
+private val COLUMN_X_WIDTH = 250.dp
 
 private val INITIAL_Y_PADDING = 50.dp
 private val HOST_TITLE_HEIGHT = 40.dp
@@ -821,4 +939,6 @@ private val NODE_Y_SPACING = 20.dp
 private val HOST_CONTAINER_WIDTH_PADDING = 20.dp
 private val HOST_CONTAINER_BOTTOM_PADDING = 10.dp
 
-private val NODE_WIDTH = 170.dp
+private val NODE_WIDTH = 190.dp
+private val MAPPED_NODE_WIDTH = 250.dp
+private const val MAX_VULNERABILITY_TITLE_LENGTH = 50

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -221,7 +222,18 @@ private fun MainContent(viewModel: MainViewModel, snapshot: WorkflowState) {
                 Stage.AttackVectorsBuilding,
                 Stage.EdgeValueCalculation,
                 Stage.PossibleAttackVectors -> {
-                    val graph = state.graphDisplayState()
+                    val suggestions = snapshot.vulnerabilityMapping.vulnerabilityTechniqueSuggestions
+                    val confidenceThreshold = snapshot.neuralNetwork.dmConfidenceThreshold
+                    val mappedSoftware = remember(
+                        state.isInManualMode, state.nodes, state.hosts, state.importedVulnerabilities,
+                        suggestions, confidenceThreshold,
+                    ) {
+                        if (state.isInManualMode) emptyMap()
+                        else mappedGraphSoftware(
+                            state.nodes, state.hosts, state.importedVulnerabilities, suggestions, confidenceThreshold,
+                        )
+                    }
+                    val graph = state.graphDisplayState(mappedSoftware)
                     val isResultsStage = state.stage == Stage.PossibleAttackVectors
                     AttackGraph(
                         actions = if (isResultsStage) viewModel.possibleAttackVectors.actions else viewModel.graphBuilding.actions,

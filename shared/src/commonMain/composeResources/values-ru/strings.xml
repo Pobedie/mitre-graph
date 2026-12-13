@@ -146,6 +146,7 @@
     <string name="vulnerability_class_architecture">Уязвимость архитектуры</string>
     <string name="vulnerability_class_multifactor">Многофакторная уязвимость</string>
     <string name="vulnerability_cvss_details">CVSS %1$s · %2$s</string>
+    <string name="vulnerability_software_info_content_desc">Сведения об уязвимости и ПО</string>
     <string name="vulnerability_suggested_techniques_title">Предполагаемые соответствия ATLAS</string>
     <string name="vulnerability_suggested_techniques_empty">Нет соответствий выше заданного порога уверенности.</string>
     <string name="vulnerability_suggested_technique">%1$s · %2$s (уверенность %3$s)</string>

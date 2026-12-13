@@ -2,12 +2,16 @@ package com.pobedie.attackgraph.ui
 
 import com.pobedie.attackgraph.core.entity.Edge
 import com.pobedie.attackgraph.core.entity.FirewallRule
+import com.pobedie.attackgraph.core.entity.FstekAiVulnerability
 import com.pobedie.attackgraph.core.entity.Host
 import com.pobedie.attackgraph.core.entity.Mitigation
 import com.pobedie.attackgraph.core.entity.Node
 import com.pobedie.attackgraph.core.entity.Technique
 import com.pobedie.attackgraph.core.entity.VulnerableSoftware
 import com.pobedie.attackgraph.core.entity.VulnerabilityTechniqueSuggestion
+import com.pobedie.attackgraph.core.entity.indexSoftwareVulnerabilities
+import com.pobedie.attackgraph.core.entity.productKey
+import com.pobedie.attackgraph.core.entity.variantKey
 
 internal data class ImportViewState(
     val filePath: String = "",
@@ -64,6 +68,12 @@ internal data class GraphDisplayState(
     val targetTechniques: List<Pair<String, String>>,
     val rootTechniques: List<Pair<String, String>>,
     val mitigations: List<Mitigation>,
+    val mappedSoftwareByNodeId: Map<String, List<GraphVulnerabilitySoftware>>,
+)
+
+internal data class GraphVulnerabilitySoftware(
+    val vulnerability: FstekAiVulnerability,
+    val software: VulnerableSoftware,
 )
 
 internal sealed interface GraphViewState {
@@ -82,9 +92,45 @@ internal data class PossibleAttackVectorsViewState(
     override val stage: Stage get() = Stage.PossibleAttackVectors
 }
 
-internal fun MainViewState.graphDisplayState() = GraphDisplayState(
-    nodes, edges, selectedNode, selectedEdge, targetTechniques, rootTechniques, mitigations,
+internal fun MainViewState.graphDisplayState(
+    mappedSoftwareByNodeId: Map<String, List<GraphVulnerabilitySoftware>>,
+) = GraphDisplayState(
+    nodes, edges, selectedNode, selectedEdge, targetTechniques, rootTechniques, mitigations, mappedSoftwareByNodeId,
 )
+
+internal fun mappedGraphSoftware(
+    nodes: List<Node>,
+    hosts: List<Host>,
+    vulnerabilities: List<FstekAiVulnerability>,
+    suggestions: Map<String, List<VulnerabilityTechniqueSuggestion>>,
+    confidenceThreshold: Float,
+): Map<String, List<GraphVulnerabilitySoftware>> {
+    if (nodes.isEmpty() || suggestions.isEmpty()) return emptyMap()
+
+    val vulnerabilityIndex = indexSoftwareVulnerabilities(vulnerabilities)
+    val nodesByHost = nodes.groupBy { it.hostId }
+    val matchesByNode = mutableMapOf<String, MutableList<GraphVulnerabilitySoftware>>()
+
+    for (host in hosts) {
+        val nodesByTechnique = nodesByHost[host.id]?.associateBy { it.techniqueId } ?: continue
+        for (software in host.software.distinctBy { it.productKey() to it.variantKey() }) {
+            val matches = vulnerabilityIndex[software.productKey() to software.variantKey()].orEmpty()
+            for (vulnerability in matches) {
+                val matchingTechniqueIds = suggestions[vulnerability.identifier].orEmpty()
+                    .filter { it.confidence > confidenceThreshold }
+                    .map { it.techniqueId }
+                    .distinct()
+                for (techniqueId in matchingTechniqueIds) {
+                    val node = nodesByTechnique[techniqueId] ?: continue
+                    matchesByNode.getOrPut(node.id) { mutableListOf() }
+                        .add(GraphVulnerabilitySoftware(vulnerability, software))
+                }
+            }
+        }
+    }
+
+    return matchesByNode
+}
 
 internal data class GraphActions(
     val clearEdgeSelection: () -> Unit,
