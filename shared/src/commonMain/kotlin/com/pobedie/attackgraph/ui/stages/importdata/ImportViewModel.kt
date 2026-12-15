@@ -64,9 +64,13 @@ internal class ImportViewModel(
         refreshFstek()
     }
 
-    fun refreshAtlas() {
-        val previous = state.getAndUpdate { it.copy(importStage = it.importStage.copy(atlasFetching = true)) }
-        if (previous.importStage.atlasFetching) return
+    fun refreshAtlas(download: Boolean = false) {
+        val previous = state.getAndUpdate { workflow ->
+            val importStage = workflow.importStage
+            if (importStage.atlasFetching || importStage.isAtlasImportInProgress) workflow
+            else workflow.copy(importStage = importStage.copy(atlasFetching = true))
+        }.importStage
+        if (previous.atlasFetching || previous.isAtlasImportInProgress) return
         scope.launch(Dispatchers.IO) {
             try {
                 updateImportState { it.copy(fileError = null) }
@@ -75,9 +79,18 @@ internal class ImportViewModel(
                 val current = cache.cached("atlas")
                 if (current != null) log(getString(Res.string.cached_source, current.name))
                 updateImportState { it.copy(filePath = current?.path.orEmpty()) }
-                val latest = cache.atlas(current) { name -> log(getString(Res.string.download_source, name)) }
-                log(getString(Res.string.source_ready, latest.name))
-                updateImportState { it.copy(filePath = latest.path) }
+                val latest = cache.latestAtlasRelease()
+                val updateAvailable = current != null && current.name != latest
+                val selected = if (current == null || (download && updateAvailable)) {
+                    log(getString(Res.string.download_source, latest))
+                    cache.downloadAtlas(latest, current)
+                } else {
+                    current
+                }
+                updateImportState {
+                    it.copy(filePath = selected.path, atlasUpdateAvailable = selected.name != latest)
+                }
+                log(getString(Res.string.source_ready, selected.name))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -143,10 +156,11 @@ internal class ImportViewModel(
 
     fun importAtlasData() {
         val previous = state.getAndUpdate { workflow ->
-            if (workflow.importStage.isAtlasImportInProgress) workflow
-            else workflow.copy(importStage = workflow.importStage.copy(isAtlasImportInProgress = true, fileError = null))
+            val importStage = workflow.importStage
+            if (importStage.isAtlasImportInProgress || importStage.atlasFetching || importStage.filePath.isBlank()) workflow
+            else workflow.copy(importStage = importStage.copy(isAtlasImportInProgress = true, fileError = null))
         }.importStage
-        if (previous.isAtlasImportInProgress) return
+        if (previous.isAtlasImportInProgress || previous.atlasFetching || previous.filePath.isBlank()) return
 
         scope.launch {
             var completedManualMode: Boolean? = null

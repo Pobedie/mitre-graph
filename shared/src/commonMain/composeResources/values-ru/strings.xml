@@ -159,6 +159,7 @@
     <string name="vulnerability_mapping_confirm">Этот процесс может занять до 10 минут. При повторном запуске — меньше, при условии, что контент уязвимостей/техник не изменился и используется та же LLM-модель.</string>
     <string name="vulnerability_mapping_start">Начать сопоставление</string>
     <string name="retry_source">Повторить</string>
+    <string name="update_source">Обновить</string>
     <string name="atlas_source">MITRE ATLAS</string>
     <string name="atlas_file_loaded">Загружен файл %1$s</string>
     <string name="fstek_source">ФСТЭК</string>

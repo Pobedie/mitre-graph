@@ -52,6 +52,7 @@ import attackgraph.shared.generated.resources.connecting_status
 import attackgraph.shared.generated.resources.connection_failed
 import attackgraph.shared.generated.resources.connection_success
 import attackgraph.shared.generated.resources.retry_source
+import attackgraph.shared.generated.resources.update_source
 import attackgraph.shared.generated.resources.import_button
 import attackgraph.shared.generated.resources.llm_model_size_hint
 import attackgraph.shared.generated.resources.llm_model_warning
@@ -119,46 +120,54 @@ internal fun ImportStage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(Res.string.atlas_source), style = MaterialTheme.typography.titleLarge)
-                if (state.atlasFetching) CircularProgressIndicator()
-                if (state.filePath.isNotBlank()) {
-                    Text(stringResource(Res.string.atlas_file_loaded, File(state.filePath).name))
-                }
-                state.fileError?.let {
-                    Text(it, color = ErrorColor)
-                    Button(onClick = viewModel::refreshAtlas, enabled = !state.atlasFetching && !state.isAtlasImportInProgress) {
-                        Text(stringResource(Res.string.retry_source))
+                val atlasBusy = state.atlasFetching || state.isAtlasImportInProgress
+                ImportSourceSection(
+                    updateAvailable = state.atlasUpdateAvailable,
+                    updateEnabled = !atlasBusy,
+                    onUpdate = { viewModel.refreshAtlas(download = true) },
+                ) {
+                    Text(stringResource(Res.string.atlas_source), style = MaterialTheme.typography.titleLarge)
+                    if (state.atlasFetching) CircularProgressIndicator()
+                    if (state.filePath.isNotBlank()) {
+                        Text(stringResource(Res.string.atlas_file_loaded, File(state.filePath).name))
+                    }
+                    state.fileError?.let {
+                        Text(it, color = ErrorColor)
+                        Button(onClick = { viewModel.refreshAtlas() }, enabled = !atlasBusy) {
+                            Text(stringResource(Res.string.retry_source))
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(4.dp))
-                Text(stringResource(Res.string.fstek_source), style = MaterialTheme.typography.titleLarge)
-                if (state.fstekImportError != null) {
-                    Button(onClick = { viewModel.refreshFstek() }, enabled = !state.isFstekImportInProgress) {
-                        Text(stringResource(Res.string.retry_source))
-                    }
-                }
-                if (state.isFstekImportInProgress) {
-                    Text(
-                        text = stringResource(Res.string.fstek_xml_loading)
-                    )
-                } else {
-                    main.importedFstekPath?.let { path ->
-                        Text(
-                            text = stringResource(Res.string.fstek_xml_loaded, File(path).name, main.softwareCatalog.size)
-                        )
-                        state.fstekLastUpdated?.let { date ->
-                            val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                                .withLocale(Locale.forLanguageTag(main.language.code))
-                            Text(stringResource(Res.string.fstek_last_updated, date.format(formatter)))
+                ImportSourceSection(
+                    updateAvailable = state.fstekUpdateAvailable,
+                    updateEnabled = !state.isFstekImportInProgress,
+                    onUpdate = { viewModel.refreshFstek(download = true) },
+                ) {
+                    Text(stringResource(Res.string.fstek_source), style = MaterialTheme.typography.titleLarge)
+                    if (state.fstekImportError != null) {
+                        Button(onClick = { viewModel.refreshFstek() }, enabled = !state.isFstekImportInProgress) {
+                            Text(stringResource(Res.string.retry_source))
                         }
                     }
-                }
-                state.fstekImportError?.let { error ->
-                    Text(
-                        text = error,
-                        color = ErrorColor
-                    )
+                    if (state.isFstekImportInProgress) {
+                        Text(stringResource(Res.string.fstek_xml_loading))
+                    } else {
+                        main.importedFstekPath?.let { path ->
+                            Text(
+                                text = stringResource(Res.string.fstek_xml_loaded, File(path).name, main.softwareCatalog.size)
+                            )
+                            state.fstekLastUpdated?.let { date ->
+                                val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+                                    .withLocale(Locale.forLanguageTag(main.language.code))
+                                Text(stringResource(Res.string.fstek_last_updated, date.format(formatter)))
+                            }
+                        }
+                    }
+                    state.fstekImportError?.let { error ->
+                        Text(error, color = ErrorColor)
+                    }
                 }
             }
 
@@ -262,6 +271,32 @@ internal fun ImportStage(
                 } else {
                     Text(stringResource(Res.string.import_button))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportSourceSection(
+    updateAvailable: Boolean,
+    updateEnabled: Boolean,
+    onUpdate: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            content()
+        }
+        if (updateAvailable) {
+            Button(onClick = onUpdate, enabled = updateEnabled) {
+                Text(stringResource(Res.string.update_source))
             }
         }
     }

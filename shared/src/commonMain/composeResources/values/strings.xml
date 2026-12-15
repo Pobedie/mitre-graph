@@ -159,6 +159,7 @@
     <string name="vulnerability_mapping_confirm">This process may take up to 10 minutes. It will be faster on subsequent runs if the vulnerability and technique content stays the same, and you use the same LLM model.</string>
     <string name="vulnerability_mapping_start">Start mapping</string>
     <string name="retry_source">Retry</string>
+    <string name="update_source">Update</string>
     <string name="atlas_source">MITRE ATLAS</string>
     <string name="atlas_file_loaded">Loaded %1$s</string>
     <string name="fstek_source">FSTEC</string>

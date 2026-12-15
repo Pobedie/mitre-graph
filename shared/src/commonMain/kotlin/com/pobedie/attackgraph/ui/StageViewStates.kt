@@ -18,6 +18,7 @@ internal data class ImportViewState(
     val filePath: String = "",
     val fileError: String? = null,
     val atlasFetching: Boolean = false,
+    val atlasUpdateAvailable: Boolean = false,
     val fstekUpdateAvailable: Boolean = false,
     val isAtlasImportInProgress: Boolean = false,
     val isCheckingModelConnections: Boolean = false,

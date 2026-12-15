@@ -31,13 +31,15 @@ internal class ImportFileCache(private val repository: MainRepository) {
         return dir.listFiles()?.firstOrNull { it.name == name && it.isFile }
     }
 
-    suspend fun atlas(current: File?, onDownload: suspend (String) -> Unit): File {
+    fun latestAtlasRelease(): String {
         val name = request(atlasBase + "ATLAS-latest.yaml") { connection ->
             connection.inputStream.bufferedReader().use { it.readText().trim() }
         }
         require(Regex("""ATLAS-[0-9][A-Za-z0-9._-]*\.yaml""").matches(name)) { "Invalid ATLAS release filename" }
-        if (current?.name == name) return current
-        onDownload(name)
+        return name
+    }
+
+    suspend fun downloadAtlas(name: String, current: File?): File {
         val stage = File.createTempFile("download-", ".part", directory("atlas"))
         try {
             request(atlasBase + name) { connection ->
