@@ -32,6 +32,10 @@ internal class KeywordCache(database: UserSettingsDb) {
         return keywords
     }
 
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        queries.clearKeywords()
+    }
+
     enum class RecordKind {
         Vulnerability,
         Technique,

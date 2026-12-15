@@ -104,6 +104,10 @@
     <string name="dm_error_retry">Retry</string>
     <string name="dm_error_cancel">Cancel</string>
     <string name="dm_advanced_settings">Advanced settings</string>
+    <string name="reset_keyword_cache">Clear keyword cache</string>
+    <string name="keyword_cache_resetting">Clearing keyword cache…</string>
+    <string name="keyword_cache_cleared">Keyword cache cleared.</string>
+    <string name="keyword_cache_reset_failed">Could not clear the keyword cache. Try again.</string>
     <string name="dm_target_batch_size">Technique mapping batch size: %1$d</string>
     <string name="dm_target_batch_size_hint">Maximum number of ATLAS techniques, that will be processed by decision model, sent in one request for each vulnerability.</string>
     <string name="system_configuration_title">System configuration</string>

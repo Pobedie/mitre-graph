@@ -26,7 +26,15 @@ internal data class ImportViewState(
     val isFstekImportInProgress: Boolean = false,
     val fstekImportError: String? = null,
     val fstekLastUpdated: LocalDate? = null,
+    val keywordCacheResetStatus: KeywordCacheResetStatus = KeywordCacheResetStatus.Idle,
 )
+
+internal enum class KeywordCacheResetStatus {
+    Idle,
+    Resetting,
+    Cleared,
+    Failed,
+}
 
 internal data class FoundVulnerabilitiesViewState(
     val vulnerabilityTechniqueSuggestions: Map<String, List<VulnerabilityTechniqueSuggestion>> = emptyMap(),

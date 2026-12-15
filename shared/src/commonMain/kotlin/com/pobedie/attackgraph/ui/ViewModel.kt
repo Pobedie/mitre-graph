@@ -87,7 +87,12 @@ class MainViewModel private constructor(
     internal val mitigations = MitigationModel(scope, mainRepository, mutableState)
 
     internal val vulnerabilityMapping = FoundVulnerabilitiesViewModel(scope, mainRepository, neuralNetwork, llmService, mutableState)
-    internal val importStage = ImportViewModel(scope, mainRepository, neuralNetwork, mutableState, vulnerabilityMapping::clear, ::logToUiConsole)
+    internal val importStage = ImportViewModel(
+        scope, mainRepository, neuralNetwork, mutableState,
+        clearVulnerabilityToTechniquesMapping = vulnerabilityMapping::clear,
+        clearKeywordCache = vulnerabilityMapping::clearKeywordCache,
+        logToUiConsole = ::logToUiConsole,
+    )
     internal val systemConfiguration = SystemConfigurationViewModel(mutableState)
     internal val techniqueSelection = TechniqueSelectionViewModel(
         scope, mainRepository, mutableState, mitigations, ::clearConsole,

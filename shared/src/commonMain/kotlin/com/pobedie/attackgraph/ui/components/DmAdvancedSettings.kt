@@ -1,16 +1,21 @@
 package com.pobedie.attackgraph.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -36,6 +41,11 @@ import attackgraph.shared.generated.resources.dm_target_batch_size
 import attackgraph.shared.generated.resources.dm_target_batch_size_hint
 import attackgraph.shared.generated.resources.ic_info
 import attackgraph.shared.generated.resources.info_content_desc
+import attackgraph.shared.generated.resources.keyword_cache_cleared
+import attackgraph.shared.generated.resources.keyword_cache_reset_failed
+import attackgraph.shared.generated.resources.keyword_cache_resetting
+import attackgraph.shared.generated.resources.reset_keyword_cache
+import com.pobedie.attackgraph.ui.KeywordCacheResetStatus
 import com.pobedie.attackgraph.ui.theme.InfoIconInvertedColor
 import com.pobedie.attackgraph.ui.theme.TooltipBackgroundColor
 import com.pobedie.attackgraph.ui.theme.TooltipContentColor
@@ -93,12 +103,15 @@ internal fun DmSliderLabel(text: String, hint: String) {
 }
 
 @Composable
-fun DmAdvancedSettings(
+internal fun DmAdvancedSettings(
     confidenceThreshold: Float,
     onConfidenceThresholdChange: (Float) -> Unit,
     targetBatchSize: Int,
     onTargetBatchSizeChange: (Int) -> Unit,
     onValueChangeFinished: () -> Unit,
+    keywordCacheResetStatus: KeywordCacheResetStatus,
+    isVulnerabilityMappingInProgress: Boolean,
+    onResetKeywordCache: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -147,6 +160,29 @@ fun DmAdvancedSettings(
                         disabledInactiveTickColor = TransparentColor
                     )
                 )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Button(
+                        onClick = onResetKeywordCache,
+                        enabled = keywordCacheResetStatus != KeywordCacheResetStatus.Resetting &&
+                                !isVulnerabilityMappingInProgress,
+                    ) {
+                        Text(stringResource(Res.string.reset_keyword_cache))
+                    }
+                    when (keywordCacheResetStatus) {
+                        KeywordCacheResetStatus.Idle -> Unit
+                        KeywordCacheResetStatus.Resetting -> Text(stringResource(Res.string.keyword_cache_resetting))
+                        KeywordCacheResetStatus.Cleared -> Text(stringResource(Res.string.keyword_cache_cleared))
+                        KeywordCacheResetStatus.Failed -> Text(
+                            text = stringResource(Res.string.keyword_cache_reset_failed),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             }
         }
     }

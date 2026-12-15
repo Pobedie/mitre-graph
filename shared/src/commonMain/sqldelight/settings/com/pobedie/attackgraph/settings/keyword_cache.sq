@@ -16,3 +16,6 @@ WHERE record_kind = ? AND record_id = ? AND content_hash = ? AND model_name = ?;
 saveKeywords:
 INSERT OR REPLACE INTO model_keyword_cache(record_kind, record_id, content_hash, model_name, keywords_json)
 VALUES (?, ?, ?, ?, ?);
+
+clearKeywords:
+DELETE FROM model_keyword_cache;

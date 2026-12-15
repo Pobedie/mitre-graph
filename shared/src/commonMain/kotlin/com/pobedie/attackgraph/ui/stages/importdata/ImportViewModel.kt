@@ -13,6 +13,7 @@ import attackgraph.shared.generated.resources.unexpected_error
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
 import com.pobedie.attackgraph.ui.ImportViewState
+import com.pobedie.attackgraph.ui.KeywordCacheResetStatus
 import com.pobedie.attackgraph.ui.MainViewState
 import com.pobedie.attackgraph.ui.NeuralNetworkModel
 import com.pobedie.attackgraph.ui.Stage
@@ -35,6 +36,7 @@ internal class ImportViewModel(
     private val neuralNetwork: NeuralNetworkModel,
     private val state: MutableStateFlow<WorkflowState>,
     private val clearVulnerabilityToTechniquesMapping: suspend () -> Unit,
+    private val clearKeywordCache: suspend () -> Unit,
     private val logToUiConsole: (String) -> Unit,
 ) {
     private var manualModeConfirmation: CompletableDeferred<Boolean>? = null
@@ -62,6 +64,37 @@ internal class ImportViewModel(
     init {
         refreshAtlas()
         refreshFstek()
+    }
+
+    fun resetKeywordCache() {
+        val previous = state.getAndUpdate { workflow ->
+            if (workflow.importStage.keywordCacheResetStatus == KeywordCacheResetStatus.Resetting ||
+                workflow.vulnerabilityMapping.isVulnerabilityMappingInProgress
+            ) {
+                workflow
+            } else {
+                workflow.copy(
+                    importStage = workflow.importStage.copy(keywordCacheResetStatus = KeywordCacheResetStatus.Resetting),
+                )
+            }
+        }
+        if (previous.importStage.keywordCacheResetStatus == KeywordCacheResetStatus.Resetting ||
+            previous.vulnerabilityMapping.isVulnerabilityMappingInProgress
+        ) return
+
+        scope.launch {
+            val status = try {
+                clearKeywordCache()
+                KeywordCacheResetStatus.Cleared
+            } catch (e: CancellationException) {
+                updateImportState { it.copy(keywordCacheResetStatus = KeywordCacheResetStatus.Idle) }
+                throw e
+            } catch (e: Exception) {
+                logger.log(java.util.logging.Level.WARNING, "Keyword cache reset failed", e)
+                KeywordCacheResetStatus.Failed
+            }
+            updateImportState { it.copy(keywordCacheResetStatus = status) }
+        }
     }
 
     fun refreshAtlas(download: Boolean = false) {

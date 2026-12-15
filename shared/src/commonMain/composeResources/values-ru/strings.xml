@@ -104,6 +104,10 @@
     <string name="dm_error_retry">Повторить</string>
     <string name="dm_error_cancel">Отмена</string>
     <string name="dm_advanced_settings">Дополнительные настройки</string>
+    <string name="reset_keyword_cache">Очистить кэш ключевых слов</string>
+    <string name="keyword_cache_resetting">Очистка кэша ключевых слов…</string>
+    <string name="keyword_cache_cleared">Кэш ключевых слов очищен.</string>
+    <string name="keyword_cache_reset_failed">Не удалось очистить кэш ключевых слов. Попробуйте ещё раз.</string>
     <string name="dm_target_batch_size">Размер пакета техник для сопоставления: %1$d</string>
     <string name="dm_target_batch_size_hint">Максимальное число техник MITRE, который будут обработаны моделью принятия решений, в одном запросе для каждой уязвимости.</string>
     <string name="system_configuration_title">Конфигурация системы</string>

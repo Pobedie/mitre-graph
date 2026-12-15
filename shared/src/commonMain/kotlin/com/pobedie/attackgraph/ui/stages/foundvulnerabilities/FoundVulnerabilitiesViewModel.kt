@@ -10,6 +10,7 @@ import com.pobedie.attackgraph.network.LlmService
 import com.pobedie.attackgraph.network.decisionApiEndpoint
 import com.pobedie.attackgraph.network.keywordSource
 import com.pobedie.attackgraph.ui.FoundVulnerabilitiesViewState
+import com.pobedie.attackgraph.ui.KeywordCacheResetStatus
 import com.pobedie.attackgraph.ui.NeuralNetworkModel
 import com.pobedie.attackgraph.ui.MappingProgress
 import com.pobedie.attackgraph.ui.Stage
@@ -112,6 +113,8 @@ internal class FoundVulnerabilitiesViewModel(
     fun cancelMapping() {
         vulnerabilityMappingJob?.cancel()
     }
+
+    suspend fun clearKeywordCache() = keywordCache.clear()
 
     suspend fun clear() {
         vulnerabilityMappingJob?.cancelAndJoin()

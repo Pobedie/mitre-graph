@@ -96,6 +96,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 internal fun ImportStage(
     viewModel: ImportViewModel,
     state: ImportViewState,
+    isVulnerabilityMappingInProgress: Boolean,
     main: MainViewState,
     settings: NeuralNetworkState,
     neuralNetwork: NeuralNetworkModel,
@@ -183,6 +184,9 @@ internal fun ImportStage(
                 targetBatchSize = settings.dmTargetBatchSize,
                 onTargetBatchSizeChange = neuralNetwork::updateDmTargetBatchSize,
                 onValueChangeFinished = neuralNetwork::saveDmSettings,
+                keywordCacheResetStatus = state.keywordCacheResetStatus,
+                isVulnerabilityMappingInProgress = isVulnerabilityMappingInProgress,
+                onResetKeywordCache = viewModel::resetKeywordCache,
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)
             )
         }

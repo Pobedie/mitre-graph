@@ -184,6 +184,7 @@ private fun MainContent(viewModel: MainViewModel, snapshot: WorkflowState) {
                 Stage.Import -> ImportStage(
                     viewModel = viewModel.importStage,
                     state = snapshot.importStage,
+                    isVulnerabilityMappingInProgress = snapshot.vulnerabilityMapping.isVulnerabilityMappingInProgress,
                     main = state,
                     settings = snapshot.neuralNetwork,
                     neuralNetwork = viewModel.neuralNetwork,
