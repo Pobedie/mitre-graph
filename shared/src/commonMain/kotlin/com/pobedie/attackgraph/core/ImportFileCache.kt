@@ -14,6 +14,29 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
+private fun extractFstekXml(input: java.io.InputStream, stage: File) {
+    ZipInputStream(input.buffered()).use { zip ->
+        var entry = zip.nextEntry
+        while (entry != null && (entry.isDirectory || !entry.name.endsWith(".xml", true))) {
+            entry = zip.nextEntry
+        }
+        require(entry != null) { "FSTEK archive contains no XML file" }
+        stage.outputStream().buffered().use { zip.copyTo(it) }
+    }
+}
+
+internal suspend fun parseLocalFstek(file: File): List<com.pobedie.attackgraph.core.entity.FstekAiVulnerability> {
+    if (file.extension.equals("xml", true)) return parseAiVulnerabilitiesFromXml(file.path)
+    require(file.extension.equals("zip", true))
+    val xml = File.createTempFile("fstek-", ".xml")
+    try {
+        extractFstekXml(file.inputStream(), xml)
+        return parseAiVulnerabilitiesFromXml(xml.path)
+    } finally {
+        xml.delete()
+    }
+}
+
 private const val atlasBase = "https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/dist/v6/"
 private const val fstekUrl = "https://bdu.fstec.ru/files/documents/vulxml.zip"
 
@@ -76,14 +99,7 @@ internal class ImportFileCache(private val repository: MainRepository) {
         try {
             val date = request(fstekUrl) { connection ->
                 val modified = modified(connection)
-                ZipInputStream(connection.inputStream.buffered()).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null && (entry.isDirectory || !entry.name.endsWith(".xml", true))) {
-                        entry = zip.nextEntry
-                    }
-                    require(entry != null) { "FSTEK archive contains no XML file" }
-                    stage.outputStream().buffered().use { zip.copyTo(it) }
-                }
+                extractFstekXml(connection.inputStream, stage)
                 modified
             }
             val vulnerabilities = parseAiVulnerabilitiesFromXml(stage.path)

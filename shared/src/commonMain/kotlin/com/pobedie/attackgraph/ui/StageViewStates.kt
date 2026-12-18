@@ -15,6 +15,11 @@ import com.pobedie.attackgraph.core.entity.variantKey
 import java.time.LocalDate
 
 internal data class ImportViewState(
+    val localMode: Boolean = false,
+    val automaticFstek: FstekData? = null,
+    val localAtlasPath: String = "",
+    val localFstekPath: String = "",
+    val localError: String? = null,
     val filePath: String = "",
     val fileError: String? = null,
     val atlasFetching: Boolean = false,
@@ -27,6 +32,20 @@ internal data class ImportViewState(
     val fstekImportError: String? = null,
     val fstekLastUpdated: LocalDate? = null,
     val keywordCacheResetStatus: KeywordCacheResetStatus = KeywordCacheResetStatus.Idle,
+) {
+    val canImport: Boolean
+        get() = !isAtlasImportInProgress && if (localMode) {
+            localAtlasPath.isNotBlank() && localFstekPath.isNotBlank()
+        } else {
+            filePath.isNotBlank() && !atlasFetching
+        }
+}
+
+
+internal data class FstekData(
+    val path: String,
+    val vulnerabilities: List<FstekAiVulnerability>,
+    val catalog: List<VulnerableSoftware> = vulnerabilities.flatMap { it.software }.distinct(),
 )
 
 internal enum class KeywordCacheResetStatus {

@@ -12,6 +12,7 @@ import attackgraph.shared.generated.resources.source_check_failed
 import attackgraph.shared.generated.resources.unexpected_error
 import com.pobedie.attackgraph.core.MainRepository
 import com.pobedie.attackgraph.core.parseAiVulnerabilitiesFromXml
+import com.pobedie.attackgraph.ui.FstekData
 import com.pobedie.attackgraph.ui.ImportViewState
 import com.pobedie.attackgraph.ui.KeywordCacheResetStatus
 import com.pobedie.attackgraph.ui.MainViewState
@@ -29,6 +30,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import java.io.File
+import com.pobedie.attackgraph.core.parseLocalFstek
+import attackgraph.shared.generated.resources.local_fstek_failed
 
 internal class ImportViewModel(
     private val scope: CoroutineScope,
@@ -97,6 +100,14 @@ internal class ImportViewModel(
         }
     }
 
+    fun selectAtlas(path: String) = updateImportState { it.copy(localAtlasPath = path, localError = null) }
+
+    fun selectFstek(path: String) = updateImportState { it.copy(localFstekPath = path, localError = null) }
+
+    fun setLocalMode(enabled: Boolean) {
+        updateImportState { it.copy(localMode = enabled) }
+    }
+
     fun refreshAtlas(download: Boolean = false) {
         val previous = state.getAndUpdate { workflow ->
             val importStage = workflow.importStage
@@ -154,7 +165,7 @@ internal class ImportViewModel(
                     log(getString(Res.string.source_ready, source))
                     updateImportState { it.copy(fstekUpdateAvailable = false) }
                 } else {
-                    if (state.value.main.importedFstekPath != current.path) {
+                    if (state.value.importStage.automaticFstek?.path != current.path) {
                         loadFstek(current, parseAiVulnerabilitiesFromXml(current.path))
                     }
                     val changed = cache.fstekChanged()
@@ -175,14 +186,19 @@ internal class ImportViewModel(
     }
 
     private suspend fun loadFstek(file: File, vulnerabilities: List<com.pobedie.attackgraph.core.entity.FstekAiVulnerability>) {
-        val catalog = vulnerabilities.flatMap { it.software }.distinct()
+        val data = FstekData(file.path, vulnerabilities)
         val lastUpdated = cache.fstekLastUpdated(file)
         clearVulnerabilityToTechniquesMapping()
         state.update { workflow ->
-            val main = workflow.main.copy(importedFstekPath = file.path, importedVulnerabilities = vulnerabilities, softwareCatalog = catalog)
+            val updated = workflow.importStage.copy(
+                automaticFstek = data,
+                fstekLastUpdated = lastUpdated,
+            )
+            if (workflow.importStage.localMode) return@update workflow.copy(importStage = updated)
+            val main = workflow.main.copy(importedFstekPath = file.path, importedVulnerabilities = vulnerabilities, softwareCatalog = data.catalog)
             workflow.copy(
                 main = if (workflow.importStage.isAtlasImportInProgress) main else main.openSystemConfigurationIfReady(),
-                importStage = workflow.importStage.copy(fstekLastUpdated = lastUpdated),
+                importStage = updated,
             )
         }
     }
@@ -190,15 +206,38 @@ internal class ImportViewModel(
     fun importAtlasData() {
         val previous = state.getAndUpdate { workflow ->
             val importStage = workflow.importStage
-            if (importStage.isAtlasImportInProgress || importStage.atlasFetching || importStage.filePath.isBlank()) workflow
-            else workflow.copy(importStage = importStage.copy(isAtlasImportInProgress = true, fileError = null))
+            if (!importStage.canImport) workflow
+            else workflow.copy(importStage = importStage.copy(
+                isAtlasImportInProgress = true,
+                localError = null,
+                fileError = if (importStage.localMode) importStage.fileError else null,
+            ))
         }.importStage
-        if (previous.isAtlasImportInProgress || previous.atlasFetching || previous.filePath.isBlank()) return
+        if (!previous.canImport) return
 
         scope.launch {
             var completedManualMode: Boolean? = null
+            var localData: FstekData? = null
             try {
-                val fileContent = withContext(Dispatchers.IO) { File(previous.filePath).readText() }
+                localData = if (previous.localMode) {
+                    val file = File(previous.localFstekPath)
+                    try {
+                        withContext(Dispatchers.IO) {
+                            FstekData(file.path, parseLocalFstek(file))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.log(java.util.logging.Level.WARNING, "Local FSTEK import failed", e)
+                        val message = getString(Res.string.local_fstek_failed)
+                        updateImportState { it.copy(localError = message) }
+                        return@launch
+                    }
+                } else null
+                val fileContent = withContext(Dispatchers.IO) {
+                    val path = if (previous.localMode) previous.localAtlasPath else previous.filePath
+                    File(path).readText()
+                }
                 updateImportState { it.copy(isCheckingModelConnections = true) }
                 val isInManualMode = try {
                     !neuralNetwork.checkModelConnections()
@@ -213,11 +252,20 @@ internal class ImportViewModel(
                 throw e
             } catch (e: Exception) {
                 val error = getString(Res.string.unexpected_error, e.localizedMessage.orEmpty())
-                updateImportState { it.copy(fileError = error) }
+                updateImportState {
+                    if (previous.localMode) it.copy(localError = error) else it.copy(fileError = error)
+                }
             } finally {
                 state.update { workflow ->
                     val main = completedManualMode?.let {
-                        workflow.main.copy(isAtlasImported = true, isInManualMode = it).openSystemConfigurationIfReady()
+                        val data = localData ?: workflow.importStage.automaticFstek
+                        workflow.main.copy(
+                            isAtlasImported = true,
+                            isInManualMode = it,
+                            importedFstekPath = data?.path,
+                            importedVulnerabilities = data?.vulnerabilities.orEmpty(),
+                            softwareCatalog = data?.catalog.orEmpty(),
+                        ).openSystemConfigurationIfReady()
                     } ?: workflow.main
                     workflow.copy(
                         main = main,

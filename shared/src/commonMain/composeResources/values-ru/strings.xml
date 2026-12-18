@@ -1,4 +1,8 @@
 <resources>
+    <string name="local_sources">Предоставить файлы из локального хранилища</string>
+    <string name="browse_local">Выберите файл (%1$s)</string>
+    <string name="invalid_local">Выберите доступный файл формата %1$s</string>
+    <string name="local_fstek_failed">Не удалось прочитать данные ФСТЭК. Выберите XML или ZIP с файлом XML.</string>
     <string name="import_tab">Импорт и настройки</string>
     <string name="import_button">Импорт</string>
     <string name="manual_mode_confirmation">Для автоматического сопоставления уязвимостей с техниками необходимо подключить обе модели: модель принятия решений и LLM. Продолжить в ручном режиме?</string>

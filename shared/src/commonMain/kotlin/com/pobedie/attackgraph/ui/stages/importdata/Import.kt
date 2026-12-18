@@ -1,5 +1,6 @@
 package com.pobedie.attackgraph.ui.stages.importdata
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +81,15 @@ import com.pobedie.attackgraph.ui.NeuralNetworkState
 import com.pobedie.attackgraph.ui.components.DmAdvancedSettings
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import attackgraph.shared.generated.resources.ic_floder
+import org.jetbrains.compose.resources.painterResource
+import java.awt.FileDialog
+import java.awt.Frame
+import attackgraph.shared.generated.resources.local_sources
+import attackgraph.shared.generated.resources.browse_local
+import attackgraph.shared.generated.resources.invalid_local
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -118,16 +128,24 @@ internal fun ImportStage(
         ) {
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val editable = !state.isAtlasImportInProgress
                 val atlasBusy = state.atlasFetching || state.isAtlasImportInProgress
                 ImportSourceSection(
+                    title = stringResource(Res.string.atlas_source),
+                    localMode = state.localMode,
+                    localPath = state.localAtlasPath,
+                    localExtensions = listOf("yaml", "yml"),
+                    localEnabled = editable,
+                    onLocalFileSelected = viewModel::selectAtlas,
                     updateAvailable = state.atlasUpdateAvailable,
                     updateEnabled = !atlasBusy,
                     onUpdate = { viewModel.refreshAtlas(download = true) },
                 ) {
-                    Text(stringResource(Res.string.atlas_source), style = MaterialTheme.typography.titleLarge)
                     if (state.atlasFetching) CircularProgressIndicator()
                     if (state.filePath.isNotBlank()) {
                         Text(stringResource(Res.string.atlas_file_loaded, File(state.filePath).name))
@@ -142,11 +160,16 @@ internal fun ImportStage(
 
                 Spacer(Modifier.height(4.dp))
                 ImportSourceSection(
+                    title = stringResource(Res.string.fstek_source),
+                    localMode = state.localMode,
+                    localPath = state.localFstekPath,
+                    localExtensions = listOf("xml", "zip"),
+                    localEnabled = editable,
+                    onLocalFileSelected = viewModel::selectFstek,
                     updateAvailable = state.fstekUpdateAvailable,
                     updateEnabled = !state.isFstekImportInProgress,
                     onUpdate = { viewModel.refreshFstek(download = true) },
                 ) {
-                    Text(stringResource(Res.string.fstek_source), style = MaterialTheme.typography.titleLarge)
                     if (state.fstekImportError != null) {
                         Button(onClick = { viewModel.refreshFstek() }, enabled = !state.isFstekImportInProgress) {
                             Text(stringResource(Res.string.retry_source))
@@ -155,9 +178,9 @@ internal fun ImportStage(
                     if (state.isFstekImportInProgress) {
                         Text(stringResource(Res.string.fstek_xml_loading))
                     } else {
-                        main.importedFstekPath?.let { path ->
+                        state.automaticFstek?.let { data ->
                             Text(
-                                text = stringResource(Res.string.fstek_xml_loaded, File(path).name, main.softwareCatalog.size)
+                                text = stringResource(Res.string.fstek_xml_loaded, File(data.path).name, data.catalog.size)
                             )
                             state.fstekLastUpdated?.let { date ->
                                 val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
@@ -169,6 +192,22 @@ internal fun ImportStage(
                     state.fstekImportError?.let { error ->
                         Text(error, color = ErrorColor)
                     }
+                }
+                if (state.localMode) {
+                    state.localError?.let { Text(it, color = ErrorColor) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().toggleable(
+                        value = state.localMode,
+                        enabled = editable,
+                        role = Role.Checkbox,
+                        onValueChange = viewModel::setLocalMode,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Checkbox(checked = state.localMode, enabled = editable, onCheckedChange = null)
+                    Text(stringResource(Res.string.local_sources))
                 }
             }
 
@@ -259,10 +298,9 @@ internal fun ImportStage(
                 }
             }
 
-            val isImportAvailable = state.filePath.isNotBlank() && !state.atlasFetching
             Button(
                 onClick = { viewModel.importAtlasData() },
-                enabled = isImportAvailable && !state.isAtlasImportInProgress
+                enabled = state.canImport
             ) {
                 if (state.isCheckingModelConnections) {
                     CircularProgressIndicator(
@@ -281,7 +319,76 @@ internal fun ImportStage(
 }
 
 @Composable
+private fun FileSelectionField(
+    filePath: String,
+    prompt: String,
+    onClick: () -> Unit,
+    isFileError: Boolean,
+    isEnabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val contentColor = when {
+        !isEnabled -> DisabledLabelColor
+        isFileError -> ErrorColor
+        filePath.isBlank() -> UnfocusedLabelColor
+        else -> PrimaryTextColor
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp, max = 80.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(InputFieldBackground)
+            .clickable(
+                enabled = isEnabled,
+                onClick = onClick
+            ),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            text = filePath.ifBlank { prompt },
+            color = contentColor
+        )
+        Icon(
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .size(24.dp),
+            painter = painterResource(Res.drawable.ic_floder),
+            tint = contentColor,
+            contentDescription = prompt
+        )
+
+    }
+}
+
+private fun openFilePicker(title: String, allowedExtensions: List<String>): File? {
+    val window = Frame(title)
+    val dialog = FileDialog(window, title, FileDialog.LOAD)
+    try {
+        window.setSize(800, 600)
+        window.setLocationRelativeTo(null)
+        dialog.setFilenameFilter { _, name ->
+            allowedExtensions.any { name.endsWith(".$it", ignoreCase = true) }
+        }
+        dialog.isVisible = true
+        return dialog.file?.let { File(dialog.directory, it) }
+    } finally {
+        dialog.dispose()
+        window.dispose()
+    }
+}
+
+@Composable
 private fun ImportSourceSection(
+    title: String,
+    localMode: Boolean,
+    localPath: String,
+    localExtensions: List<String>,
+    localEnabled: Boolean,
+    onLocalFileSelected: (String) -> Unit,
     updateAvailable: Boolean,
     updateEnabled: Boolean,
     onUpdate: () -> Unit,
@@ -293,12 +400,35 @@ private fun ImportSourceSection(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .heightIn(min = 80.dp)
+                .weight(1f)
+                .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            content()
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            if (localMode) {
+            val formats = localExtensions.joinToString(", ") { ".$it" }
+            var invalid by remember { mutableStateOf(false) }
+            val prompt = stringResource(Res.string.browse_local, formats)
+            FileSelectionField(
+                filePath = localPath,
+                prompt = prompt,
+                isFileError = invalid,
+                isEnabled = localEnabled,
+                onClick = {
+                    openFilePicker("$title — $prompt", localExtensions)?.let { file ->
+                        invalid = !file.isFile || !file.canRead() || file.extension.lowercase() !in localExtensions
+                        onLocalFileSelected(if (invalid) "" else file.absolutePath)
+                    }
+                },
+            )
+            if (invalid) Text(stringResource(Res.string.invalid_local, formats), color = ErrorColor)
+            } else {
+                content()
+            }
         }
-        if (updateAvailable) {
+        if (!localMode && updateAvailable) {
             Button(onClick = onUpdate, enabled = updateEnabled) {
                 Text(stringResource(Res.string.update_source))
             }
@@ -472,7 +602,10 @@ private fun ModelConnectionField(
             focusedLabelColor = FocusedLabelColor,
             unfocusedLabelColor = UnfocusedLabelColor,
             focusedBorderColor = SelectedBorderColor,
-            unfocusedBorderColor = TransparentColor
+            unfocusedBorderColor = TransparentColor,
+            disabledTextColor = DisabledLabelColor,
+            disabledLabelColor = DisabledLabelColor,
+            disabledBorderColor = UnfocusedLabelColor
         )
     )
 }

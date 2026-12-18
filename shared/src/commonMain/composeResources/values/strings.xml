@@ -1,4 +1,8 @@
 <resources>
+    <string name="local_sources">Provide files from local storage</string>
+    <string name="browse_local">Select a file (%1$s)</string>
+    <string name="invalid_local">Select a readable %1$s file</string>
+    <string name="local_fstek_failed">Could not read FSTEC data. Select an XML file or a ZIP containing XML.</string>
     <string name="import_tab">Import and settings</string>
     <string name="import_button">Import</string>
     <string name="manual_mode_confirmation">Automated mapping of vulnerabilities to techniques requires both the decision model and the LLM to be connected. Continue in manual mode?</string>
